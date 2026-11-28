@@ -118,7 +118,7 @@ public class RoadObjectInstantiator : MonoBehaviour
             }
 
             // A negative inset puts the first row beyond the road edge
-            baseOffset = Mathf.Max(0f, _roadMesh.width * 0.5f - _edgeInset);
+            baseOffset = Mathf.Max(0f, _roadMesh.TotalHalfWidth - _edgeInset);
         }
 
         int rowCount = Mathf.Max(1, _outwardRowCount);
@@ -231,6 +231,7 @@ public class RoadObjectInstantiator : MonoBehaviour
             if (_roadMesh != null)
             {
                 hash = hash * 31 + _roadMesh.width.GetHashCode();
+                hash = hash * 31 + _roadMesh.TotalHalfWidth.GetHashCode();
                 hash = hash * 31 + _roadMesh.rebuildEveryFrame.GetHashCode();
             }
 

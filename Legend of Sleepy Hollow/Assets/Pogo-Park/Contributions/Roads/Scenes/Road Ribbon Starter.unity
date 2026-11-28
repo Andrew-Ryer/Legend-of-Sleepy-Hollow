@@ -714,7 +714,12 @@ MonoBehaviour:
   rungs: 100
   width: 20
   roadThickness: 0.05
+  materials:
+  - {fileID: 2100000, guid: 4f1bbfcd759c3c042b4b9ecdf7977be5, type: 2}
+  - {fileID: 2100000, guid: a6d618122208de747b5403af7cce646e, type: 2}
+  - {fileID: 2100000, guid: 7998e3309658c1e4da038f497f4d9a6f, type: 2}
   material: {fileID: 2100000, guid: 4f1bbfcd759c3c042b4b9ecdf7977be5, type: 2}
+  outerStripWidth: 5
   textureRepeatLength: 10
   rebuildEveryFrame: 1
   bankAngles: []
@@ -1203,6 +1208,8 @@ MonoBehaviour:
   _spawnOnBothSides: 1
   _edgeInset: -1
   _distanceFromCenter: 0
+  _outwardRowCount: 1
+  _outwardRowSpacing: 2
   _objectsParent: {fileID: 0}
   _generatedObjects: {fileID: 0}
 --- !u!1 &6527158772244117447
