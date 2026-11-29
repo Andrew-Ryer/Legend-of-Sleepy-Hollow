@@ -1,6 +1,7 @@
 using UnityEngine;
 
-// Places prefabs at regular distances along a SplinePath. Each road station can have one or more rows extending outward from the road edge
+// Places one prefab per material band at regular distances along a SplinePath
+// Each prefab is positioned relative to its band's outside edge
 public class RoadObjectInstantiator : MonoBehaviour
 {
     [SerializeField] SplinePath _splinePath;
@@ -10,20 +11,15 @@ public class RoadObjectInstantiator : MonoBehaviour
     [Header("Placement")]
     [SerializeField, Min(0)] int _objectCount = 1;
     [SerializeField, Min(0f)] float _spacing = 5f;
-    [SerializeField, Min(0f)] float _startDistance;
+    [SerializeField, Min(0f)] float _startDistance = 1.75f;
     [SerializeField] bool _alignToRoad = true;
     [SerializeField] bool _rebuildEveryFrame;
 
-    [Header("Road Offset")]
-    [SerializeField] bool _alignToRoadEdge = true;
+    [Header("Band Placement")]
+    [SerializeField] float[] _bandInsets = new float[0]; // Inset for each band. Positive values move objects inward from the road edge, negative values place them outside the edge
+    [SerializeField, HideInInspector] float _edgeInset = -1f;
     [SerializeField] bool _useLeftEdge;
     [SerializeField] bool _spawnOnBothSides;
-    [SerializeField] float _edgeInset = -1f; // Positive values move objects inward from the road edge, negative values place them outside the edge
-    [SerializeField] float _distanceFromCenter; // Used when Align To Road Edge is off
-
-    [Header("Outward Rows")]
-    [SerializeField, Min(1)] int _outwardRowCount = 1;
-    [SerializeField] float _outwardRowSpacing = 2f;
 
     [Header("Generated Objects")]
     [SerializeField] Transform _objectsParent;
@@ -108,20 +104,18 @@ public class RoadObjectInstantiator : MonoBehaviour
         _splinePath.BuildDistanceTable();
         float pathLength = _splinePath.TotalLength;
 
-        float baseOffset = Mathf.Abs(_distanceFromCenter);
-        if (_alignToRoadEdge)
+        if (_roadMesh == null)
         {
-            if (_roadMesh == null)
-            {
-                Debug.LogError("Assign the RoadMeshGeneratorStarter to place objects at the road edge.", this);
-                return;
-            }
-
-            // A negative inset puts the first row beyond the road edge
-            baseOffset = Mathf.Max(0f, _roadMesh.TotalHalfWidth - _edgeInset);
+            Debug.LogError("Assign the RoadMeshGeneratorStarter so each object can be placed relative to its material band.", this);
+            return;
         }
 
-        int rowCount = Mathf.Max(1, _outwardRowCount);
+        if (objectsToInstantiate.Length > _roadMesh.BandCount)
+        {
+            Debug.LogWarning("There are more object prefabs than road material bands. Add matching material bands or remove the extra prefabs.", this);
+            return;
+        }
+
         int spawnedCount = 0;
 
         for (int i = 0; i < _objectCount; i++)
@@ -133,13 +127,6 @@ public class RoadObjectInstantiator : MonoBehaviour
                 break;
             }
 
-            GameObject prefab = objectsToInstantiate[i % objectsToInstantiate.Length];
-            if (prefab == null)
-            {
-                Debug.LogWarning($"Object slot {i} is empty; skipping it.", this);
-                continue;
-            }
-
             float parameter = _splinePath.ParameterAtDistance(distance);
             Vector3 center = _splinePath.SamplePoint(parameter);
             Vector3 tangent = _splinePath.SampleTangent(parameter).normalized;
@@ -147,11 +134,17 @@ public class RoadObjectInstantiator : MonoBehaviour
             if (side.sqrMagnitude < 0.001f)
                 side = Vector3.right;
 
-            Quaternion rotation = _alignToRoad && tangent.sqrMagnitude > 0.001f ? Quaternion.LookRotation(tangent, Vector3.up) : prefab.transform.rotation;
+            Quaternion roadRotation = tangent.sqrMagnitude > 0.001f ? Quaternion.LookRotation(tangent, Vector3.up) : Quaternion.identity;
 
-            for (int row = 0; row < rowCount; row++)
+            for (int bandIndex = 0; bandIndex < objectsToInstantiate.Length; bandIndex++)
             {
-                float offset = baseOffset + row * _outwardRowSpacing;
+                GameObject prefab = objectsToInstantiate[bandIndex];
+                if (prefab == null)
+                    continue;
+
+                float inset = _bandInsets != null && bandIndex < _bandInsets.Length ? _bandInsets[bandIndex] : _edgeInset;
+                float offset = Mathf.Max(0f, _roadMesh.GetBandOuterEdgeOffset(bandIndex) - inset);
+                Quaternion rotation = _alignToRoad ? roadRotation : prefab.transform.rotation;
 
                 if (_spawnOnBothSides)
                 {
@@ -213,14 +206,16 @@ public class RoadObjectInstantiator : MonoBehaviour
             hash = hash * 31 + _startDistance.GetHashCode();
             hash = hash * 31 + _alignToRoad.GetHashCode();
             hash = hash * 31 + _rebuildEveryFrame.GetHashCode();
-            hash = hash * 31 + _alignToRoadEdge.GetHashCode();
             hash = hash * 31 + _useLeftEdge.GetHashCode();
             hash = hash * 31 + _spawnOnBothSides.GetHashCode();
             hash = hash * 31 + _edgeInset.GetHashCode();
-            hash = hash * 31 + _distanceFromCenter.GetHashCode();
-            hash = hash * 31 + _outwardRowCount;
-            hash = hash * 31 + _outwardRowSpacing.GetHashCode();
             hash = hash * 31 + (_objectsParent != null ? _objectsParent.GetInstanceID() : 0);
+
+            if (_bandInsets != null)
+            {
+                foreach (float inset in _bandInsets)
+                    hash = hash * 31 + inset.GetHashCode();
+            }
 
             if (objectsToInstantiate != null)
             {
@@ -233,6 +228,9 @@ public class RoadObjectInstantiator : MonoBehaviour
                 hash = hash * 31 + _roadMesh.width.GetHashCode();
                 hash = hash * 31 + _roadMesh.TotalHalfWidth.GetHashCode();
                 hash = hash * 31 + _roadMesh.rebuildEveryFrame.GetHashCode();
+                hash = hash * 31 + _roadMesh.BandCount;
+                for (int band = 0; band < _roadMesh.BandCount; band++)
+                    hash = hash * 31 + _roadMesh.GetBandOuterEdgeOffset(band).GetHashCode();
             }
 
             if (_splinePath != null)

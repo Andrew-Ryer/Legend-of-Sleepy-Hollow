@@ -11,22 +11,41 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
     [Min(0f)] public float roadThickness;
 
     public List<Material> materials = new List<Material>(); // Material slot 0 is the main road. Each slot after 0 creates one more strip on both sides, using that slot's material
-   
     [HideInInspector] public Material material; // material to use in case no material was assigned beforehand
+    public List<float> bandWidths = new List<float>(); // List of widths for each band/road
 
     [Min(0f)] public float outerStripWidth = 5f;
 
     [Min(0.001f)] public float textureRepeatLength = 2f;
     public bool rebuildEveryFrame;
     public float[] bankAngles;
-    /// Half-width from the spline center to the outside edge of all strips
-    public float TotalHalfWidth => Mathf.Max(0f, width) * 0.5f + Mathf.Max(0, MaterialBandCount - 1) * Mathf.Max(0f, outerStripWidth);
-    
+
+    // Half-width from the spline center to the outside edge of all strips
+    public float TotalHalfWidth => GetBandOuterEdgeOffset(MaterialBandCount - 1);
+    public int BandCount => MaterialBandCount;
+
     MeshFilter _meshFilter;
     MeshRenderer _meshRenderer;
     Mesh _generatedMesh;
 
     int MaterialBandCount => materials != null && materials.Count > 0 ? materials.Count : 1;
+
+    // Returns the lateral distance from the spline center to a band's outer edge
+    public float GetBandOuterEdgeOffset(int bandIndex)
+    {
+        int lastBand = Mathf.Clamp(bandIndex, 0, MaterialBandCount - 1);
+        float edgeOffset = GetBandWidth(0) * 0.5f;
+        for (int band = 1; band <= lastBand; band++)
+            edgeOffset += GetBandWidth(band);
+        return edgeOffset;
+    }
+
+    float GetBandWidth(int bandIndex)
+    {
+        float legacyWidth = bandIndex == 0 ? width : outerStripWidth;
+        float value = bandWidths != null && bandIndex < bandWidths.Count ? bandWidths[bandIndex] : legacyWidth;
+        return Mathf.Max(0f, value);
+    }
 
     void Start()
     {
@@ -71,8 +90,7 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
         int rungCount = Mathf.Max(2, rungs);
         int bandCount = MaterialBandCount;
         float thickness = Mathf.Max(0f, roadThickness);
-        float halfRoadWidth = Mathf.Max(0f, width) * 0.5f;
-        float stripWidth = Mathf.Max(0f, outerStripWidth);
+        float halfRoadWidth = GetBandWidth(0) * 0.5f;
         float uvRepeatLength = Mathf.Max(0.001f, textureRepeatLength);
         Array.Resize(ref bankAngles, splinePath.SegmentCount + 1);
 
@@ -103,8 +121,8 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
                 }
                 else
                 {
-                    float innerDistance = halfRoadWidth + (band - 1) * stripWidth;
-                    float outerDistance = innerDistance + stripWidth;
+                    float innerDistance = GetBandOuterEdgeOffset(band - 1);
+                    float outerDistance = innerDistance + GetBandWidth(band);
                     if (sideIndex == 0)
                     {
                         leftOffset = -outerDistance;
@@ -162,7 +180,7 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
                     int current = segmentStart + rung * 4;
                     int next = current + 4;
 
-                    // Top surface for this material.
+                    // Top surface for this material
                     AddQuad(triangles, current + 2, next + 2, current + 3, next + 3);
 
                     if (thickness > 0f)
@@ -204,7 +222,6 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
             indexFormat = vertices.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16,
             subMeshCount = bandCount
         };
-
         mesh.SetVertices(vertices);
         mesh.SetUVs(0, uvs);
         for (int band = 0; band < bandCount; band++)
@@ -242,7 +259,6 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
         triangles.Add(a);
         triangles.Add(b);
         triangles.Add(c);
-
         triangles.Add(b);
         triangles.Add(d);
         triangles.Add(c);
