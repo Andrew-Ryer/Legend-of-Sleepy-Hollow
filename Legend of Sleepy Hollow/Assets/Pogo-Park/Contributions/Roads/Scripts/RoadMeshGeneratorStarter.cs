@@ -47,6 +47,40 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
         return Mathf.Max(0f, value);
     }
 
+    // Returns the bank angle at the same spline parameter used to build the road
+    public float GetBankAngleAt(float parameter)
+    {
+        if (splinePath == null || bankAngles == null || bankAngles.Length == 0)
+            return 0f;
+
+        int segment = Mathf.Clamp((int)parameter, 0, splinePath.SegmentCount - 1);
+        int nextSegment = Mathf.Min(segment + 1, bankAngles.Length - 1);
+        segment = Mathf.Min(segment, bankAngles.Length - 1);
+        float t = Mathf.Clamp01(parameter - segment);
+        return Mathf.SmoothStep(bankAngles[segment], bankAngles[nextSegment], t);
+    }
+
+    // Returns a point on the top of the road at a lateral offset from its center
+    public Vector3 GetRoadTopSurfacePosition(float parameter, float lateralOffset)
+    {
+        if (splinePath == null)
+            return Vector3.zero;
+
+        Vector3 center = splinePath.SamplePoint(parameter);
+        Vector3 tangent = splinePath.SampleTangent(parameter).normalized;
+        float bankAngle = GetBankAngleAt(parameter);
+
+        Vector3 side = Vector3.Cross(Vector3.up, tangent).normalized;
+        if (tangent.sqrMagnitude > 0.001f)
+            side = Quaternion.AngleAxis(bankAngle, tangent) * side;
+        if (side.sqrMagnitude < 0.001f)
+            side = Vector3.right;
+
+        center += Vector3.up * Mathf.Abs(Mathf.Sin(bankAngle * Mathf.Deg2Rad) * GetBandWidth(0) * 0.5f);
+        center += Vector3.up * Mathf.Max(0f, roadThickness);
+        return center + side * lateralOffset;
+    }
+
     void Start()
     {
         if (splinePath == null)
