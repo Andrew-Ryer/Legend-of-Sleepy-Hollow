@@ -144,7 +144,8 @@ public class RoadObjectInstantiator : MonoBehaviour
 
                 float inset = _bandInsets != null && bandIndex < _bandInsets.Length ? _bandInsets[bandIndex] : _edgeInset;
                 float offset = Mathf.Max(0f, _roadMesh.GetBandOuterEdgeOffset(bandIndex) - inset);
-                Quaternion rotation = _alignToRoad ? roadRotation : prefab.transform.rotation;
+                // Apply the prefab's rotation as an offset after aligning it to the road
+                Quaternion rotation = _alignToRoad ? roadRotation * prefab.transform.localRotation : prefab.transform.rotation;
 
                 if (_spawnOnBothSides)
                 {
