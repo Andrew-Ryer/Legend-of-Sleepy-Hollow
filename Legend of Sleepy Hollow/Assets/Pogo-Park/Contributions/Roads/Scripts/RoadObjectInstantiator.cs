@@ -11,10 +11,15 @@ public class RoadObjectInstantiator : MonoBehaviour
 
     [Header("Placement")]
     [SerializeField, Min(0)] int _objectCount = 1;
-    [SerializeField, Min(0f)] float _spacing = 5f;
-    [SerializeField, Min(0f)] float _startDistance = 1.75f;
+    [SerializeField, HideInInspector, Min(0f)] float _spacing = 5f;
+    [SerializeField, HideInInspector, Min(0f)] float _startDistance = 1.75f;
     [SerializeField] bool _alignToRoad = true;
     [SerializeField] bool _rebuildEveryFrame;
+
+    [Header("Placement By Row")]
+    [SerializeField, Min(0f)] float[] _startDistancesByRow = new float[0]; // Starting distance for each prefab row
+    [SerializeField, Min(0f)] float[] _spacingsByRow = new float[0]; // Distance between objects in each prefab row
+    [SerializeField] bool[] _randomizeYRotationByRow = new bool[0]; // Randomizes each object's Y rotation by up to 35 degrees
 
     [Header("Band Placement")]
     [SerializeField] float[] _bandInsets = new float[0]; // Inset for each band. Positive values move objects inward from the road edge, negative values place them outside the edge
@@ -42,20 +47,34 @@ public class RoadObjectInstantiator : MonoBehaviour
     {
         int rowCount = objectsToInstantiate != null ? objectsToInstantiate.Length : 0;
 
-        if (_bandInsets == null)
-            _bandInsets = new float[0];
-        int oldInsetCount = _bandInsets.Length;
-        if (oldInsetCount != rowCount)
-        {
-            Array.Resize(ref _bandInsets, rowCount);
-            for (int i = oldInsetCount; i < rowCount; i++)
-                _bandInsets[i] = _edgeInset;
-        }
+        ResizeFloatArray(ref _bandInsets, rowCount, _edgeInset);
+        ResizeFloatArray(ref _startDistancesByRow, rowCount, _startDistance);
+        ResizeFloatArray(ref _spacingsByRow, rowCount, _spacing);
+        ResizeBoolArray(ref _faceOppositeSideInwardByRow, rowCount);
+        ResizeBoolArray(ref _randomizeYRotationByRow, rowCount);
+    }
 
-        if (_faceOppositeSideInwardByRow == null)
-            _faceOppositeSideInwardByRow = new bool[0];
-        if (_faceOppositeSideInwardByRow.Length != rowCount)
-            Array.Resize(ref _faceOppositeSideInwardByRow, rowCount);
+    void ResizeFloatArray(ref float[] values, int size, float defaultValue)
+    {
+        if (values == null)
+            values = new float[0];
+
+        int oldSize = values.Length;
+        if (oldSize == size)
+            return;
+
+        Array.Resize(ref values, size);
+        for (int i = oldSize; i < size; i++)
+            values[i] = defaultValue;
+    }
+
+    void ResizeBoolArray(ref bool[] values, int size)
+    {
+        if (values == null)
+            values = new bool[0];
+
+        if (values.Length != size)
+            Array.Resize(ref values, size);
     }
 
     void Start()
@@ -141,27 +160,28 @@ public class RoadObjectInstantiator : MonoBehaviour
             return;
         }
 
-        int spawnedCount = 0;
-
-        for (int i = 0; i < _objectCount; i++)
+        for (int bandIndex = 0; bandIndex < objectsToInstantiate.Length; bandIndex++)
         {
-            float distance = _startDistance + i * _spacing;
-            if (distance > pathLength)
+            GameObject prefab = objectsToInstantiate[bandIndex];
+            if (prefab == null)
+                continue;
+
+            int spawnedInRow = 0;
+            float rowStartDistance = _startDistancesByRow[bandIndex];
+            float rowSpacing = _spacingsByRow[bandIndex];
+
+            for (int objectIndex = 0; objectIndex < _objectCount; objectIndex++)
             {
-                Debug.LogWarning($"Only spawned {spawnedCount} instances. The requested count and spacing exceed the spline length.", this);
-                break;
-            }
+                float distance = rowStartDistance + objectIndex * rowSpacing;
+                if (distance > pathLength)
+                {
+                    Debug.LogWarning($"Only spawned {spawnedInRow} instances for object row {bandIndex + 1}; its count and spacing exceed the spline length.", this);
+                    break;
+                }
 
-            float parameter = _splinePath.ParameterAtDistance(distance);
-            Vector3 tangent = _splinePath.SampleTangent(parameter).normalized;
-
-            Quaternion roadRotation = tangent.sqrMagnitude > 0.001f ? Quaternion.LookRotation(tangent, Vector3.up) : Quaternion.identity;
-
-            for (int bandIndex = 0; bandIndex < objectsToInstantiate.Length; bandIndex++)
-            {
-                GameObject prefab = objectsToInstantiate[bandIndex];
-                if (prefab == null)
-                    continue;
+                float parameter = _splinePath.ParameterAtDistance(distance);
+                Vector3 tangent = _splinePath.SampleTangent(parameter).normalized;
+                Quaternion roadRotation = tangent.sqrMagnitude > 0.001f ? Quaternion.LookRotation(tangent, Vector3.up) : Quaternion.identity;
 
                 float inset = _bandInsets != null && bandIndex < _bandInsets.Length ? _bandInsets[bandIndex] : _edgeInset;
                 float offset = Mathf.Max(0f, _roadMesh.GetBandOuterEdgeOffset(bandIndex) - inset);
@@ -169,26 +189,49 @@ public class RoadObjectInstantiator : MonoBehaviour
                 float prefabHeightOffset = prefab.transform.localPosition.y;
                 // Apply the prefab's rotation as an offset after aligning it to the road
                 Quaternion rotation = _alignToRoad ? roadRotation * prefab.transform.localRotation : prefab.transform.rotation;
+                bool randomizeYRotation = _randomizeYRotationByRow[bandIndex];
 
                 if (_spawnOnBothSides)
                 {
                     Vector3 rightSidePosition = _roadMesh.GetRoadTopSurfacePosition(parameter, offset) + Vector3.up * prefabHeightOffset;
                     Vector3 leftSidePosition = _roadMesh.GetRoadTopSurfacePosition(parameter, -offset) + Vector3.up * prefabHeightOffset;
-                    bool faceInwardOnOppositeSide = _faceOppositeSideInwardByRow != null && bandIndex < _faceOppositeSideInwardByRow.Length && _faceOppositeSideInwardByRow[bandIndex];
+                    bool faceInwardOnOppositeSide = _faceOppositeSideInwardByRow != null && bandIndex < _faceOppositeSideInwardByRow.Length &&  _faceOppositeSideInwardByRow[bandIndex];
                     Quaternion oppositeSideRotation = faceInwardOnOppositeSide ? Quaternion.AngleAxis(180f, Vector3.up) * rotation : rotation;
+
+                    rotation = AddRandomYRotation(rotation, randomizeYRotation, bandIndex, objectIndex, 0);
+                    oppositeSideRotation = AddRandomYRotation(oppositeSideRotation, randomizeYRotation, bandIndex, objectIndex, 1);
 
                     Instantiate(prefab, rightSidePosition, rotation, _generatedObjects);
                     Instantiate(prefab, leftSidePosition, oppositeSideRotation, _generatedObjects);
-                    spawnedCount += 2;
+                    spawnedInRow += 2;
                 }
                 else
                 {
                     float signedOffset = _useLeftEdge ? -offset : offset;
                     Vector3 position = _roadMesh.GetRoadTopSurfacePosition(parameter, signedOffset) + Vector3.up * prefabHeightOffset;
+                    rotation = AddRandomYRotation(rotation, randomizeYRotation, bandIndex, objectIndex, _useLeftEdge ? 1 : 0);
                     Instantiate(prefab, position, rotation, _generatedObjects);
-                    spawnedCount++;
+                    spawnedInRow++;
                 }
             }
+        }
+    }
+
+    Quaternion AddRandomYRotation(Quaternion rotation, bool enabled, int rowIndex, int objectIndex, int sideIndex)
+    {
+        if (!enabled)
+            return rotation;
+
+        // Use stable per-instance random values so rebuilding the road does not reshuffle rotations
+        unchecked
+        {
+            int seed = 17;
+            seed = seed * 31 + rowIndex;
+            seed = seed * 31 + objectIndex;
+            seed = seed * 31 + sideIndex;
+            System.Random random = new System.Random(seed);
+            float angle = (float)(random.NextDouble() * 70.0 - 35.0);
+            return Quaternion.AngleAxis(angle, Vector3.up) * rotation;
         }
     }
 
@@ -251,6 +294,24 @@ public class RoadObjectInstantiator : MonoBehaviour
             {
                 foreach (bool faceInward in _faceOppositeSideInwardByRow)
                     hash = hash * 31 + faceInward.GetHashCode();
+            }
+
+            if (_startDistancesByRow != null)
+            {
+                foreach (float startDistance in _startDistancesByRow)
+                    hash = hash * 31 + startDistance.GetHashCode();
+            }
+
+            if (_spacingsByRow != null)
+            {
+                foreach (float spacing in _spacingsByRow)
+                    hash = hash * 31 + spacing.GetHashCode();
+            }
+
+            if (_randomizeYRotationByRow != null)
+            {
+                foreach (bool randomize in _randomizeYRotationByRow)
+                    hash = hash * 31 + randomize.GetHashCode();
             }
 
             if (objectsToInstantiate != null)

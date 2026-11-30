@@ -15836,13 +15836,14 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 7998e3309658c1e4da038f497f4d9a6f, type: 2}
   - {fileID: 2100000, guid: 7998e3309658c1e4da038f497f4d9a6f, type: 2}
   - {fileID: 2100000, guid: 7998e3309658c1e4da038f497f4d9a6f, type: 2}
+  - {fileID: 2100000, guid: 7998e3309658c1e4da038f497f4d9a6f, type: 2}
   material: {fileID: 2100000, guid: 4f1bbfcd759c3c042b4b9ecdf7977be5, type: 2}
   bandWidths:
   - 20
   - 8
-  - 20
-  - 20
-  - 20
+  - 40
+  - 40
+  - 40
   outerStripWidth: 5
   textureRepeatLength: 10
   rebuildEveryFrame: 1
@@ -16324,19 +16325,36 @@ MonoBehaviour:
   - {fileID: 2692168511914698455, guid: 58625d96b86ee7d449e890f2cd23d3d1, type: 3}
   - {fileID: 3744016592850895465, guid: a0b7d2a5c8511ae4fb9061746ef9e91a, type: 3}
   - {fileID: 620406988877644464, guid: ce1a35b3012eaac478bc207a56cd2769, type: 3}
-  _objectCount: 1
+  - {fileID: 620406988877644464, guid: ce1a35b3012eaac478bc207a56cd2769, type: 3}
+  - {fileID: 620406988877644464, guid: ce1a35b3012eaac478bc207a56cd2769, type: 3}
+  _objectCount: 10
   _spacing: 9.5
   _startDistance: 1.75
   _alignToRoad: 1
   _rebuildEveryFrame: 0
+  _startDistancesByRow:
+  - 1.75
+  - 1.75
+  - 15
+  - 15
+  - 15
+  _spacingsByRow:
+  - 9.5
+  - 9.5
+  - 30
+  - 30
+  - 30
+  _randomizeYRotationByRow: 0000010101
   _bandInsets:
   - -1.75
   - 1
-  - -1
+  - 25
+  - 35
+  - 45
   _edgeInset: -1
   _useLeftEdge: 0
   _spawnOnBothSides: 1
-  _faceOppositeSideInwardByRow: 000101
+  _faceOppositeSideInwardByRow: 0001010101
   _objectsParent: {fileID: 0}
   _generatedObjects: {fileID: 0}
 --- !u!1 &6527158772244117447
