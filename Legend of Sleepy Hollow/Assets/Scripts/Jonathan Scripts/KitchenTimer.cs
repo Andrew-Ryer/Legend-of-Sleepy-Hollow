@@ -86,10 +86,16 @@ public class KitchenTimer : NetworkBehaviour
             Debug.Log("We need a tiebreaker");
         } else
         {
-            Debug.Log("Our Winner... Player " + winnerId);
-            Debug.Log("Winning Score: " + highestScore);
-            textMeshProUGUI.gameObject.SetActive(true);
-            textMeshProUGUI.text = "Our Winner... Player " + winnerId + ". Their score was: " + highestScore;
+            winnerClientRpc(winnerId,highestScore);
         }
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    private void winnerClientRpc(ulong winnerId, int highestScore)
+    {
+        textMeshProUGUI.gameObject.SetActive(true);
+        Debug.Log("Our Winner... Player " + winnerId);
+        Debug.Log("Winning Score: " + highestScore);
+        textMeshProUGUI.text = "Our Winner... Player " + winnerId + ". Their score was: " + highestScore;
     }
 }
