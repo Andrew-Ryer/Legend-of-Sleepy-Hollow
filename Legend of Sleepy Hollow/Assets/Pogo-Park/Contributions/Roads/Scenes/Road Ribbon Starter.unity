@@ -16332,6 +16332,7 @@ MonoBehaviour:
   _startDistance: 1.75
   _alignToRoad: 1
   _rebuildEveryFrame: 0
+  _objectCountsByRow: 3e0000003f000000140000001400000014000000
   _startDistancesByRow:
   - 1.75
   - 1.75

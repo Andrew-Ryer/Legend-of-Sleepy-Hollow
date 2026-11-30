@@ -10,13 +10,14 @@ public class RoadObjectInstantiator : MonoBehaviour
     public GameObject[] objectsToInstantiate;
 
     [Header("Placement")]
-    [SerializeField, Min(0)] int _objectCount = 1;
+    [SerializeField, HideInInspector, Min(0)] int _objectCount = 1;
     [SerializeField, HideInInspector, Min(0f)] float _spacing = 5f;
     [SerializeField, HideInInspector, Min(0f)] float _startDistance = 1.75f;
     [SerializeField] bool _alignToRoad = true;
     [SerializeField] bool _rebuildEveryFrame;
 
     [Header("Placement By Row")]
+    [SerializeField, Min(0)] int[] _objectCountsByRow = new int[0]; // Number of objects to create in each prefab row
     [SerializeField, Min(0f)] float[] _startDistancesByRow = new float[0]; // Starting distance for each prefab row
     [SerializeField, Min(0f)] float[] _spacingsByRow = new float[0]; // Distance between objects in each prefab row
     [SerializeField] bool[] _randomizeYRotationByRow = new bool[0]; // Randomizes each object's Y rotation by up to 35 degrees
@@ -47,11 +48,26 @@ public class RoadObjectInstantiator : MonoBehaviour
     {
         int rowCount = objectsToInstantiate != null ? objectsToInstantiate.Length : 0;
 
+        ResizeIntArray(ref _objectCountsByRow, rowCount, _objectCount);
         ResizeFloatArray(ref _bandInsets, rowCount, _edgeInset);
         ResizeFloatArray(ref _startDistancesByRow, rowCount, _startDistance);
         ResizeFloatArray(ref _spacingsByRow, rowCount, _spacing);
         ResizeBoolArray(ref _faceOppositeSideInwardByRow, rowCount);
         ResizeBoolArray(ref _randomizeYRotationByRow, rowCount);
+    }
+
+    void ResizeIntArray(ref int[] values, int size, int defaultValue)
+    {
+        if (values == null)
+            values = new int[0];
+
+        int oldSize = values.Length;
+        if (oldSize == size)
+            return;
+
+        Array.Resize(ref values, size);
+        for (int i = oldSize; i < size; i++)
+            values[i] = defaultValue;
     }
 
     void ResizeFloatArray(ref float[] values, int size, float defaultValue)
@@ -133,9 +149,6 @@ public class RoadObjectInstantiator : MonoBehaviour
             return;
         }
 
-        if (_objectCount <= 0)
-            return;
-
         if (_splinePath.points == null || _splinePath.points.Length < 4 ||
             (_splinePath.points.Length - 1) % 3 != 0)
         {
@@ -166,11 +179,15 @@ public class RoadObjectInstantiator : MonoBehaviour
             if (prefab == null)
                 continue;
 
+            int rowObjectCount = _objectCountsByRow[bandIndex];
+            if (rowObjectCount <= 0)
+                continue;
+
             int spawnedInRow = 0;
             float rowStartDistance = _startDistancesByRow[bandIndex];
             float rowSpacing = _spacingsByRow[bandIndex];
 
-            for (int objectIndex = 0; objectIndex < _objectCount; objectIndex++)
+            for (int objectIndex = 0; objectIndex < rowObjectCount; objectIndex++)
             {
                 float distance = rowStartDistance + objectIndex * rowSpacing;
                 if (distance > pathLength)
@@ -195,7 +212,7 @@ public class RoadObjectInstantiator : MonoBehaviour
                 {
                     Vector3 rightSidePosition = _roadMesh.GetRoadTopSurfacePosition(parameter, offset) + Vector3.up * prefabHeightOffset;
                     Vector3 leftSidePosition = _roadMesh.GetRoadTopSurfacePosition(parameter, -offset) + Vector3.up * prefabHeightOffset;
-                    bool faceInwardOnOppositeSide = _faceOppositeSideInwardByRow != null && bandIndex < _faceOppositeSideInwardByRow.Length &&  _faceOppositeSideInwardByRow[bandIndex];
+                    bool faceInwardOnOppositeSide = _faceOppositeSideInwardByRow != null && bandIndex < _faceOppositeSideInwardByRow.Length && _faceOppositeSideInwardByRow[bandIndex];
                     Quaternion oppositeSideRotation = faceInwardOnOppositeSide ? Quaternion.AngleAxis(180f, Vector3.up) * rotation : rotation;
 
                     rotation = AddRandomYRotation(rotation, randomizeYRotation, bandIndex, objectIndex, 0);
@@ -283,6 +300,12 @@ public class RoadObjectInstantiator : MonoBehaviour
             hash = hash * 31 + _spawnOnBothSides.GetHashCode();
             hash = hash * 31 + _edgeInset.GetHashCode();
             hash = hash * 31 + (_objectsParent != null ? _objectsParent.GetInstanceID() : 0);
+
+            if (_objectCountsByRow != null)
+            {
+                foreach (int objectCount in _objectCountsByRow)
+                    hash = hash * 31 + objectCount;
+            }
 
             if (_bandInsets != null)
             {
