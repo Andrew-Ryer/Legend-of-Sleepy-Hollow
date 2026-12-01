@@ -6,7 +6,8 @@ using UnityEngine;
 public class RacingGameManager : NetworkBehaviour
 {
     [SerializeField] TextMeshProUGUI statusText;
-    [SerializeField] CountdownToRace countdownToRace;
+    [SerializeField] CountdownToRace countdownToRace; 
+    [SerializeField] NetworkManager networkManager;
     
     public override void OnNetworkSpawn()
     {
@@ -20,7 +21,8 @@ public class RacingGameManager : NetworkBehaviour
 
     private void Update()
     {
-        float currTime = countdownToRace.UpdateTimer();
+        
+        /*float currTime = countdownToRace.UpdateTimer();
         
         if (currTime <= 0)
         {
@@ -34,7 +36,8 @@ public class RacingGameManager : NetworkBehaviour
         {
             // Debug.Log("Current Time: " + (int) currTime);
             statusText.text = $"Time Left to Start: {((int)currTime).ToString()}";
-        }
+        }*/
+        
     }
 
     public void OnFinishLineReached()

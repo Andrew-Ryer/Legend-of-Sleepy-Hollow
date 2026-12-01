@@ -4611,6 +4611,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CameraFollow
   ShowTopMostFoldoutHeaderGroup: 1
+  cameraOffset: {x: -5, y: 1, z: 0}
 --- !u!1 &877682035
 GameObject:
   m_ObjectHideFlags: 0
@@ -7598,6 +7599,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   statusText: {fileID: 1766341138}
   countdownToRace: {fileID: 577498123}
+  networkManager: {fileID: 773350616}
 --- !u!1 &1619101948
 GameObject:
   m_ObjectHideFlags: 0
