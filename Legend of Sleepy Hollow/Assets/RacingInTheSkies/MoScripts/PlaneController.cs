@@ -7,7 +7,6 @@ using UnityEngine.InputSystem;
 
 public class PlaneControllers : NetworkBehaviour
 {
-    CountdownToRace countdownToRace;
     [SerializeField] private Rigidbody rb;
     // [SerializeField] private NetworkRigidbody rb;
     [SerializeField] private Vector3 speed = new Vector3(10f, 0f, 0f);
@@ -20,26 +19,31 @@ public class PlaneControllers : NetworkBehaviour
     // the heading of the plane
     private Vector3 yawHeading = new Vector3(0f, 1f, 0f);
     float savedYVelocity = 0.0f;
-    bool raceStarted = false;
+    RacingGameManager racingGameManager;
+    bool hasStartedMoving = false;
 
     void Start()
     {
         if (!IsOwner) return;
         
         rb = GetComponent<Rigidbody>();
-        // rb.linearVelocity = new Vector3(0f, 0f, 0f);
-        // rb.linearVelocity = speed;
+        racingGameManager = FindObjectOfType<RacingGameManager>();
     }
     private void FixedUpdate()
     {
         if (!IsOwner) return;
-
-        countdownToRace = GetComponent<CountdownToRace>();
-        float currTime = countdownToRace.UpdateTimer();
         
-        // plane needs to continue and keep momentum
-        // after race has started
-        if (raceStarted)
+        if (racingGameManager == null) return;
+        
+        if (racingGameManager.IsRaceStarted == false) return;
+        
+        // plane starts going for the first time
+        if (racingGameManager.IsRaceStarted && !hasStartedMoving)
+        {
+            rb.linearVelocity = speed;
+            hasStartedMoving = true;
+        }
+        if (hasStartedMoving)
         {
             // Debug.Log("Race started: " + raceStarted);
             Debug.Log("Vertical Speed: " + rb.angularVelocity.z);
@@ -49,12 +53,10 @@ public class PlaneControllers : NetworkBehaviour
             // This is to prevent the plane from pitching farther
             // without pressing any buttons
             rb.angularVelocity = new Vector3(0f, 0f, 0f);
-            // rb.angularVelocity = new Vector3(rb.angularVelocity.x, rb.angularVelocity.y, 0f);
         
             // Rotation z changes nose pitch
             // positive faces up and negative faces down
             // plane goes up
-
             if (Keyboard.current.wKey.isPressed)
             {
                 // feels faster and more immediate
@@ -97,15 +99,6 @@ public class PlaneControllers : NetworkBehaviour
                 // rb.angularVelocity += transform.up;
                 rb.angularVelocity += yawHeading;
             
-                // rb.linearVelocity -= transform.forward;
-                // rb.linearVelocity = new Vector3(transform.right.x * speed.x, savedYVelocity, transform.right.z * speed.x);
-
-                // Vector3 horizontalVelocity = new Vector3(rb.linearVelocity.x, 0.0f,  rb.linearVelocity.z);
-                // Vector3 targetHorizontalVelocity = new Vector3(transform.right.x * speed.x, 0.0f, transform.right.z * speed.x);
-                // Vector3 horizontal = Vector3.MoveTowards(horizontalVelocity, targetHorizontalVelocity, Time.fixedDeltaTime);
-                // horizontal.y = savedYVelocity;
-                // rb.linearVelocity = horizontal;
-            
             }
             // plane goes to the left
             if (Keyboard.current.aKey.isPressed)
@@ -117,10 +110,6 @@ public class PlaneControllers : NetworkBehaviour
                 // yaw heading
                 // rb.angularVelocity -= transform.up;
                 rb.angularVelocity -= yawHeading;
-            
-                // rb.linearVelocity += transform.forward;
-                // rb.linearVelocity = new Vector3(transform.right.x * speed.x, savedYVelocity, transform.right.z * speed.x);
-            
             }
         
             Vector3 horizontalVelocity = new Vector3(rb.linearVelocity.x, 0.0f,  rb.linearVelocity.z);
@@ -152,21 +141,6 @@ public class PlaneControllers : NetworkBehaviour
                     rb.linearVelocity -= speed;
                 }
             }
-        }
-        // plane remains stopped
-        if ((int)currTime > 0 && !raceStarted)
-        {
-            Debug.Log("Current Time: " + (int) currTime);
-            Debug.Log("Race started: " + raceStarted);
-            rb.linearVelocity = new Vector3(0f, 0f, 0f);
-        }
-        // plane starts going for the first time
-        else if ((int)currTime == 0 && !raceStarted)
-        {
-            Debug.Log("Current Time: " + (int) currTime);
-            Debug.Log("Race started: " + raceStarted);
-            rb.linearVelocity = speed;
-            raceStarted = true;
         }
     }
 }

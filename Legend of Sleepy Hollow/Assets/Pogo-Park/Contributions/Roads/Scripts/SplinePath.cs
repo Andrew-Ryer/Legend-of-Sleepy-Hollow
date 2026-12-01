@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 /*
@@ -9,17 +8,18 @@ using UnityEngine;
  * u = segment index + local t, so u runs from 0 to SegmentCount.
  *
  * The distance table approximates arc length with short chords at equal steps in u.
- * It is built once, in Awake. SamplePoint keeps reading the Transforms, so moving
- * a point updates the curve before the table is rebuilt.
+ * It is built in Awake and rebuilt by anything that needs fresh distances.
+ * SamplePoint keeps reading the Transforms, so moving a point updates the curve
+ * before the table is rebuilt.
  */
 
 public class SplinePath : MonoBehaviour
 {
     public Transform[] points;
-    
+
     [Min(1)]
     public int samplesPerSegment = 64;
-    
+
     [Serializable]
     struct DistanceRow
     {
@@ -29,18 +29,15 @@ public class SplinePath : MonoBehaviour
 
     [SerializeField] List<DistanceRow> _distanceTable = new();
 
-    // TODO: Count the cubic segments. The scene's ten points make three.
-    public int SegmentCount => (points.Length - 1) / 3;
-    
-    // TODO: Return the total path length, which is the distance on the table's last row.
-    public float TotalLength => _distanceTable.Last().distance;
+    public int SegmentCount => points != null && points.Length >= 4 ? (points.Length - 1) / 3 : 0;
+
+    // Total path length is the distance on the table's last row
+    public float TotalLength => _distanceTable.Count > 0 ? _distanceTable[_distanceTable.Count - 1].distance : 0f;
 
     void Awake() => BuildDistanceTable();
 
     public Vector3 SamplePoint(float u)
     {
-        // TODO: Return the world-space point on the spline at u.
-        // u can reach SegmentCount, the very end of the path.
         int segment = Math.Min((int)u, SegmentCount - 1);
         float t = u - segment;
         int pointIndex = segment * 3;
@@ -49,13 +46,11 @@ public class SplinePath : MonoBehaviour
         Vector3 p2 = points[pointIndex + 2].position;
         Vector3 p3 = points[pointIndex + 3].position;
 
-        
         return CubicBezierMath.SamplePoint(p0, p1, p2, p3, t);
     }
 
     public Vector3 SampleTangent(float u)
     {
-        // TODO: Return the tangent at u, using the same segment rules as SamplePoint.
         int segment = Math.Min((int)u, SegmentCount - 1);
         float t = u - segment;
         int pointIndex = segment * 3;
@@ -64,77 +59,75 @@ public class SplinePath : MonoBehaviour
         Vector3 p2 = points[pointIndex + 2].position;
         Vector3 p3 = points[pointIndex + 3].position;
 
-        
         return CubicBezierMath.SampleTangent(p0, p1, p2, p3, t);
     }
 
-    // Walk the path once at equal steps in u and add up the chords.
+    // Walk the path once at equal steps in u and add up the chords
     public void BuildDistanceTable()
     {
         _distanceTable.Clear();
-        
-        // TODO: Fill the table with accumulated world distance at equal steps in u.
-        // Start at distance 0 and include every segment boundary through the final endpoint.
-        // float divisor = 1f / samplesPerSegment * SegmentCount;
-        
+
+        if (points == null || points.Length < 4 || (points.Length - 1) % 3 != 0)
+            return;
+
+        int segmentCount = SegmentCount;
+        int samples = Mathf.Max(1, samplesPerSegment);
+        int totalSteps = samples * segmentCount;
+
         Vector3 lastPoint = points[0].position;
         float cumulativeDistance = 0f;
+        float du = 1f / samples;
 
-        float du = 1f / (samplesPerSegment);
-        float u = 0f;
-        
-        _distanceTable.Add(new DistanceRow() {u = 0, distance = 0f});
-        
-        for (int i = 1; i <= samplesPerSegment * SegmentCount; i++)
+        _distanceTable.Add(new DistanceRow { u = 0f, distance = 0f });
+
+        for (int i = 1; i <= totalSteps; i++)
         {
-            u += du;
-
+            // Multiply instead of accumulating so rounding error can't build up
+            float u = i * du;
             Vector3 newPoint = SamplePoint(u);
-            
-            float distanceToLastPoint = (newPoint - lastPoint).magnitude;
-            lastPoint = newPoint;
-            cumulativeDistance += distanceToLastPoint;
-        
-            _distanceTable.Add(new DistanceRow() {u = u, distance = cumulativeDistance});
-        }
-        
 
+            cumulativeDistance += (newPoint - lastPoint).magnitude;
+            lastPoint = newPoint;
+
+            _distanceTable.Add(new DistanceRow { u = u, distance = cumulativeDistance });
+        }
     }
 
-    // Find the two rows around the distance, then interpolate u between them.
+    // Binary search for the two rows around the distance, then interpolate u between them
     public float ParameterAtDistance(float distance)
     {
-        // TODO: Return the u at a distance along the path. Interpolate u (not position)
-        // between the two rows around it.
-        
         int lastIndex = _distanceTable.Count - 1;
+        if (lastIndex < 0) return 0f;
         if (distance >= _distanceTable[lastIndex].distance) return _distanceTable[lastIndex].u;
-        
-        for (int i = 1; i < _distanceTable.Count; i++)
+        if (distance <= 0f) return _distanceTable[0].u;
+
+        // Find the first row whose distance is >= the requested distance
+        int low = 1;
+        int high = lastIndex;
+        while (low < high)
         {
-            DistanceRow previous = _distanceTable[i - 1];
-            DistanceRow next = _distanceTable[i];
-
-            if (distance <= next.distance)
-            {
-                float denominator = next.distance - previous.distance;
-                if (denominator <= Mathf.Epsilon)
-                    return next.u;
-
-                float fraction = (distance - previous.distance) / denominator;
-                return Mathf.Lerp(previous.u, next.u, fraction);
-            }
+            int mid = (low + high) >> 1;
+            if (_distanceTable[mid].distance >= distance)
+                high = mid;
+            else
+                low = mid + 1;
         }
-        
-        return _distanceTable[lastIndex].u;
+
+        DistanceRow previous = _distanceTable[low - 1];
+        DistanceRow next = _distanceTable[low];
+
+        float denominator = next.distance - previous.distance;
+        if (denominator <= Mathf.Epsilon)
+            return next.u;
+
+        float fraction = (distance - previous.distance) / denominator;
+        return Mathf.Lerp(previous.u, next.u, fraction);
     }
 
     void OnDrawGizmos()
     {
-        // TODO: Draw the control points, control polygon, and the whole spline with CurveGizmos.
-        // CurveGizmos calls your sampling function with a value from 0 to 1, but SamplePoint
-        // expects u from 0 to SegmentCount. Scale the value so 0 to 1 covers the whole
-        // path, not just the first segment, and ask for enough samples for every segment.]
+        if (points == null || points.Length < 4 || (points.Length - 1) % 3 != 0) return;
+
         int totalSamples = samplesPerSegment * SegmentCount;
         CurveGizmos.Draw(totalSamples, t => SamplePoint(t * SegmentCount), points);
     }
