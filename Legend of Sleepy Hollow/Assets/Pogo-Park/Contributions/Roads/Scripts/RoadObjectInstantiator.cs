@@ -88,7 +88,6 @@ public class RoadObjectInstantiator : MonoBehaviour
             return;
 
         Array.Resize(ref values, size);
-
         for (int i = oldSize; i < size; i++)
             values[i] = defaultValue;
     }
@@ -103,7 +102,6 @@ public class RoadObjectInstantiator : MonoBehaviour
             return;
 
         Array.Resize(ref values, size);
-
         for (int i = oldSize; i < size; i++)
             values[i] = defaultValue;
     }
@@ -137,8 +135,7 @@ public class RoadObjectInstantiator : MonoBehaviour
     void Update()
     {
         // The road's own checkbox should keep its roadside objects in sync too
-        bool refreshWhileEditing = _rebuildEveryFrame ||
-                                   (_roadMesh != null && _roadMesh.rebuildEveryFrame);
+        bool refreshWhileEditing = _rebuildEveryFrame || (_roadMesh != null && _roadMesh.rebuildEveryFrame);
 
         if (refreshWhileEditing && SettingsHash() != _lastSettingsHash)
             _needsRefresh = true;
@@ -160,7 +157,6 @@ public class RoadObjectInstantiator : MonoBehaviour
         if (_rebuildCoroutine != null)
         {
             int currentSettingsHash = SettingsHash();
-
             if (currentSettingsHash != _rebuildSettingsHash)
             {
                 StopCoroutine(_rebuildCoroutine);
@@ -184,10 +180,10 @@ public class RoadObjectInstantiator : MonoBehaviour
 
     IEnumerator RebuildObjectsOverFrames()
     {
-        // Let StartCoroutine return its handle before this routine can finish
-        yield return null;
         yield return RebuildObjectsRoutine();
         _lastSettingsHash = SettingsHash();
+        // Let StartCoroutine return its handle before this routine can finish
+        yield return null;
         _rebuildCoroutine = null;
     }
 
@@ -200,14 +196,13 @@ public class RoadObjectInstantiator : MonoBehaviour
 
         // Work out where everything should go first, then move/create/destroy to match
         _placements.Clear();
-
         if (!CollectPlacements())
             yield break;
 
         yield return ApplyPlacementsOverFrames();
     }
 
-    // Fills _placements, Invalid setup leaves the currently spawned objects in place
+    // Fills _placements. Invalid setup leaves the currently spawned objects in place.
     bool CollectPlacements()
     {
         if (_splinePath == null)
@@ -249,12 +244,10 @@ public class RoadObjectInstantiator : MonoBehaviour
         for (int bandIndex = 0; bandIndex < objectsToInstantiate.Length; bandIndex++)
         {
             GameObject prefab = objectsToInstantiate[bandIndex];
-
             if (prefab == null)
                 continue;
 
             int rowObjectCount = _objectCountsByRow[bandIndex];
-
             if (rowObjectCount <= 0)
                 continue;
 
@@ -265,7 +258,6 @@ public class RoadObjectInstantiator : MonoBehaviour
             // These only depend on the row, so they are worked out once per row
             float inset = _bandInsets != null && bandIndex < _bandInsets.Length ? _bandInsets[bandIndex] : _edgeInset;
             float offset = Mathf.Max(0f, _roadMesh.GetBandOuterEdgeOffset(bandIndex) - inset);
-
             // Keep the prefab root's authored Y offset; Instantiate's position argument otherwise replaces it
             float prefabHeightOffset = prefab.transform.localPosition.y;
             Quaternion prefabLocalRotation = prefab.transform.localRotation;
@@ -276,7 +268,6 @@ public class RoadObjectInstantiator : MonoBehaviour
             for (int objectIndex = 0; objectIndex < rowObjectCount; objectIndex++)
             {
                 float distance = rowStartDistance + objectIndex * rowSpacing;
-
                 if (distance > pathLength)
                 {
                     Debug.LogWarning($"Only spawned {spawnedInRow} instances for object row {bandIndex + 1}; its count and spacing exceed the spline length.", this);
@@ -294,42 +285,21 @@ public class RoadObjectInstantiator : MonoBehaviour
                 {
                     Vector3 rightSidePosition = _roadMesh.GetRoadTopSurfacePosition(parameter, offset) + Vector3.up * prefabHeightOffset;
                     Vector3 leftSidePosition = _roadMesh.GetRoadTopSurfacePosition(parameter, -offset) + Vector3.up * prefabHeightOffset;
-
                     Quaternion oppositeSideRotation = faceInwardOnOppositeSide ? Quaternion.AngleAxis(180f, Vector3.up) * rotation : rotation;
 
                     Quaternion rightRotation = AddRandomYRotation(rotation, randomizeYRotation, bandIndex, objectIndex, 0);
                     oppositeSideRotation = AddRandomYRotation(oppositeSideRotation, randomizeYRotation, bandIndex, objectIndex, 1);
 
-                    _placements.Add(new Placement
-                    {
-                        prefab = prefab,
-                        position = rightSidePosition,
-                        rotation = rightRotation
-                    });
-
-                    _placements.Add(new Placement
-                    {
-                        prefab = prefab,
-                        position = leftSidePosition,
-                        rotation = oppositeSideRotation
-                    });
-
+                    _placements.Add(new Placement { prefab = prefab, position = rightSidePosition, rotation = rightRotation });
+                    _placements.Add(new Placement { prefab = prefab, position = leftSidePosition, rotation = oppositeSideRotation });
                     spawnedInRow += 2;
                 }
                 else
                 {
                     float signedOffset = _useLeftEdge ? -offset : offset;
                     Vector3 position = _roadMesh.GetRoadTopSurfacePosition(parameter, signedOffset) + Vector3.up * prefabHeightOffset;
-
                     rotation = AddRandomYRotation(rotation, randomizeYRotation, bandIndex, objectIndex, _useLeftEdge ? 1 : 0);
-
-                    _placements.Add(new Placement
-                    {
-                        prefab = prefab,
-                        position = position,
-                        rotation = rotation
-                    });
-
+                    _placements.Add(new Placement { prefab = prefab, position = position, rotation = rotation });
                     spawnedInRow++;
                 }
             }
@@ -338,14 +308,43 @@ public class RoadObjectInstantiator : MonoBehaviour
         return true;
     }
 
-    // Makes spawned objects match _placements while spreading creation and movement across frames
+    // Moves existing objects immediately and spreads creation or removal across frames
     IEnumerator ApplyPlacementsOverFrames()
     {
         int wanted = _placements.Count;
         int batchSize = Mathf.Max(1, _instancesPerFrame);
         int processedThisFrame = 0;
+        int sharedCount = Mathf.Min(_spawned.Count, wanted);
 
-        // Remove extras from the end
+        // Move existing instances immediately so road edits stay in sync while the path changes
+        for (int i = 0; i < sharedCount; i++)
+        {
+            Placement placement = _placements[i];
+
+            if (_spawned[i] != null && _spawnedPrefabs[i] == placement.prefab)
+            {
+                _spawned[i].SetPositionAndRotation(placement.position, placement.rotation);
+                continue;
+            }
+
+            // Replace a slot only when its prefab changed or its instance was removed
+            if (_spawned[i] != null)
+                Destroy(_spawned[i].gameObject);
+
+            Transform instance = Instantiate( placement.prefab, placement.position, placement.rotation, _generatedObjects).transform;
+
+            _spawned[i] = instance;
+            _spawnedPrefabs[i] = placement.prefab;
+
+            processedThisFrame++;
+            if (processedThisFrame >= batchSize)
+            {
+                processedThisFrame = 0;
+                yield return null;
+            }
+        }
+
+        // Remove extra instances after all shared slots have been repositioned
         for (int i = _spawned.Count - 1; i >= wanted; i--)
         {
             if (_spawned[i] != null)
@@ -355,7 +354,6 @@ public class RoadObjectInstantiator : MonoBehaviour
             _spawnedPrefabs.RemoveAt(i);
 
             processedThisFrame++;
-
             if (processedThisFrame >= batchSize)
             {
                 processedThisFrame = 0;
@@ -363,38 +361,16 @@ public class RoadObjectInstantiator : MonoBehaviour
             }
         }
 
-        for (int i = 0; i < wanted; i++)
+        // Create any remaining instances, spreading those costly operations across frames
+        for (int i = _spawned.Count; i < wanted; i++)
         {
             Placement placement = _placements[i];
-            bool haveSlot = i < _spawned.Count;
+            Transform instance = Instantiate(placement.prefab, placement.position, placement.rotation, _generatedObjects).transform;
 
-            // Same prefab already in this slot: just move it
-            if (haveSlot && _spawned[i] != null && _spawnedPrefabs[i] == placement.prefab)
-            {
-                _spawned[i].SetPositionAndRotation(placement.position, placement.rotation);
-            }
-            else
-            {
-                // Slot holds the wrong prefab (or was destroyed elsewhere): replace it
-                if (haveSlot && _spawned[i] != null)
-                    Destroy(_spawned[i].gameObject);
-
-                Transform instance = Instantiate(placement.prefab, placement.position, placement.rotation, _generatedObjects).transform;
-
-                if (haveSlot)
-                {
-                    _spawned[i] = instance;
-                    _spawnedPrefabs[i] = placement.prefab;
-                }
-                else
-                {
-                    _spawned.Add(instance);
-                    _spawnedPrefabs.Add(placement.prefab);
-                }
-            }
+            _spawned.Add(instance);
+            _spawnedPrefabs.Add(placement.prefab);
 
             processedThisFrame++;
-
             if (processedThisFrame >= batchSize)
             {
                 processedThisFrame = 0;
@@ -403,7 +379,7 @@ public class RoadObjectInstantiator : MonoBehaviour
         }
     }
 
-    Quaternion AddRandomYRotation( Quaternion rotation, bool enabled, int rowIndex, int objectIndex, int sideIndex)
+    Quaternion AddRandomYRotation(Quaternion rotation, bool enabled, int rowIndex, int objectIndex, int sideIndex)
     {
         if (!enabled)
             return rotation;
@@ -415,7 +391,6 @@ public class RoadObjectInstantiator : MonoBehaviour
             seed = seed * 31 + rowIndex;
             seed = seed * 31 + objectIndex;
             seed = seed * 31 + sideIndex;
-
             System.Random random = new System.Random(seed);
             float angle = (float)(random.NextDouble() * 70.0 - 35.0);
             return Quaternion.AngleAxis(angle, Vector3.up) * rotation;
@@ -427,15 +402,11 @@ public class RoadObjectInstantiator : MonoBehaviour
         // Keeping generated copies under this road object makes them follow it
         // when the road GameObject itself is moved
         Transform targetParent = _objectsParent != null ? _objectsParent : transform;
-
         if (_generatedObjects == null)
         {
             Transform existing = targetParent.Find("Generated Road Objects");
-
             if (existing != null)
-            {
                 _generatedObjects = existing;
-            }
             else
             {
                 GameObject container = new GameObject("Generated Road Objects");
@@ -466,7 +437,6 @@ public class RoadObjectInstantiator : MonoBehaviour
             Destroy(child.gameObject);
 
             clearedThisFrame++;
-
             if (clearedThisFrame >= batchSize)
             {
                 clearedThisFrame = 0;
@@ -536,7 +506,6 @@ public class RoadObjectInstantiator : MonoBehaviour
                 foreach (GameObject prefab in objectsToInstantiate)
                 {
                     hash = hash * 31 + (prefab != null ? prefab.GetInstanceID() : 0);
-
                     if (prefab != null)
                     {
                         hash = hash * 31 + prefab.transform.localPosition.GetHashCode();
@@ -553,7 +522,6 @@ public class RoadObjectInstantiator : MonoBehaviour
                 hash = hash * 31 + _roadMesh.roadThickness.GetHashCode();
                 hash = hash * 31 + _roadMesh.rebuildEveryFrame.GetHashCode();
                 hash = hash * 31 + _roadMesh.BandCount;
-
                 for (int band = 0; band < _roadMesh.BandCount; band++)
                     hash = hash * 31 + _roadMesh.GetBandOuterEdgeOffset(band).GetHashCode();
             }
@@ -561,7 +529,6 @@ public class RoadObjectInstantiator : MonoBehaviour
             if (_splinePath != null)
             {
                 hash = hash * 31 + _splinePath.samplesPerSegment;
-
                 if (_splinePath.points != null)
                 {
                     foreach (Transform point in _splinePath.points)
