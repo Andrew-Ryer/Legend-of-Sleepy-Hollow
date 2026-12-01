@@ -3475,7 +3475,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SkyboundFinishLine
   ShowTopMostFoldoutHeaderGroup: 1
-  timer: {fileID: 0}
+  timer: {fileID: 2395692949206567089}
 --- !u!114 &980060642
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6842,6 +6842,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f798197fe1488d4b9012feed5d0a32c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SkyboundGamemanager
+--- !u!114 &2395692949206567089 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8350538228442585452, guid: 212ee981ed6c3a6479ffbac8b3376a82, type: 3}
+  m_PrefabInstance: {fileID: 2395692949206567085}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 41c8aba024e85cc499981d49287fc98e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SkyboundTimer
 --- !u!1001 &5325210905091708166
 PrefabInstance:
   m_ObjectHideFlags: 0
