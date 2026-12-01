@@ -725,5 +725,3 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CountdownToRace
   ShowTopMostFoldoutHeaderGroup: 1
   timeLeft: 5
-  timerIsRunning: 1
-  networkManager: {fileID: 0}

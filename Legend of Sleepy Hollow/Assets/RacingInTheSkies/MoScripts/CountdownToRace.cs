@@ -6,7 +6,7 @@ using UnityEngine;
 public class CountdownToRace : NetworkBehaviour
 {
     [SerializeField] float timeLeft = 5;
-    [SerializeField] bool timerIsRunning = false;
+    bool timerIsRunning = false;
 
     public void StartTimer()
     {
