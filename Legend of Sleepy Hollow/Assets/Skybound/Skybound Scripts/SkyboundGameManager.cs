@@ -7,10 +7,13 @@ public class SkyboundGamemanager : NetworkBehaviour
     public static SkyboundGamemanager Instance { get; private set; }
 
     [SerializeField] SpawnPoints _spawnPointsHandler; 
-    [SerializeField] SkyboundTimer SkyboundTimer;
     public NetworkVariable<bool> IsGameStarted = new NetworkVariable<bool>(false);
 
+    // expected player count passed in from overworld, once connected clients reaches count it will start based on delay
+    [SerializeField] private float startDelaySeconds = 1.5f;
+    private int expectedPlayerCount = 0;
     public static event Action OnGameStarted;
+
 
     private void Awake()
     {
@@ -68,6 +71,14 @@ public class SkyboundGamemanager : NetworkBehaviour
         if (!IsServer) return;
         
         IsGameStarted.Value = false;
+
+        if (condition == 0)
+        {
+            Debug.Log("All Players Finished");
+        } else
+        {
+            Debug.Log("Time Ran Out");
+        }
 
     }
 }

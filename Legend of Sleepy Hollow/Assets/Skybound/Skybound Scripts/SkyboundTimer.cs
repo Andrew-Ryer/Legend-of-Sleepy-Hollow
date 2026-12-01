@@ -57,8 +57,8 @@ public class SkyboundTimer : NetworkBehaviour
         float nextTime = CurrentTimer.Value - Time.deltaTime;
         if (nextTime <= 0f)
         {
-            CurrentTimer.Value = 0f;
             TimeOut();
+            CurrentTimer.Value = 0f;
         }
         else
         {
@@ -95,7 +95,6 @@ public class SkyboundTimer : NetworkBehaviour
         RaceEnded.Value = true;
         RaceStarted.Value = false;
         OnTimerEnded?.Invoke(1);
-        Debug.Log("Out of Time");
     }
 
     public void StopTimer()
@@ -104,6 +103,5 @@ public class SkyboundTimer : NetworkBehaviour
         RaceEnded.Value = true;
         RaceStarted.Value = false;
         OnTimerEnded?.Invoke(0);
-        Debug.Log("All Players Finished");
     }
 }

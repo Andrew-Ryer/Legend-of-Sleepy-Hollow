@@ -50,7 +50,7 @@ public class SkyboundFinishLine : NetworkBehaviour
         {
             ulong clientId = player.OwnerClientId;
 
-            if (!processedPlayers.Contains(clientId))
+            if (!processedPlayers.Contains(clientId) )
             {
                 processedPlayers.Add(clientId);
                 finishedPlayerIds.Add(clientId);
@@ -63,6 +63,10 @@ public class SkyboundFinishLine : NetworkBehaviour
                     timer.firstFinish();
                 }
 
+                if (NetworkManager.Singleton != null && finishedPlayerIds.Count >= NetworkManager.Singleton.ConnectedClientsIds.Count)
+                {
+                    timer.StopTimer();
+                }
             }
         }
     }
