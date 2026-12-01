@@ -12,7 +12,8 @@ public class SessionHud : MonoBehaviour
     [SerializeField] Button _clientButton;
     [SerializeField] Button _disconnectButton;
     
-    [SerializeField] Button _returnButton;
+    [SerializeField] Button _returnButton = null;
+    internal bool HasReturnButton => _returnButton != null;
     
     [SerializeField] TMP_Text _statusText;
     
@@ -36,12 +37,14 @@ public class SessionHud : MonoBehaviour
         _clientButton.onClick.AddListener(HandleClientClicked);
         _disconnectButton.onClick.AddListener(HandleDisconnectClicked);
         
-        _returnButton.onClick.AddListener(HandleReturnClicked);
+        if (_returnButton != null) 
+            _returnButton.onClick.AddListener(HandleReturnClicked);
         
         SessionManager.SessionChanged += HandleSessionChanged;
-        // The session root survives a trip to a minigame and back, so this
-        // scene's copy of the manager may already be gone.
-        ApplyState((SessionManager.Local != null ? SessionManager.Local : _sessionManager).State);
+        OverworldSessionHandoff.StateChanged += HandleHandoffState;
+        SessionManager manager = SessionManager.Local != null ? SessionManager.Local : _sessionManager;
+        ApplyState(manager != null ? manager.State : OverworldSessionHandoff.Local != null
+            ? OverworldSessionHandoff.Local.State : new SessionManager.SessionChangedArgs { status = "Disconnected" });
     }
 
     void OnDisable()
@@ -50,9 +53,11 @@ public class SessionHud : MonoBehaviour
         _clientButton.onClick.RemoveListener(HandleClientClicked);
         _disconnectButton.onClick.RemoveListener(HandleDisconnectClicked);
         
-        _returnButton.onClick.RemoveListener(HandleReturnClicked);
+        if (_returnButton != null) 
+            _returnButton.onClick.RemoveListener(HandleReturnClicked);
         
         SessionManager.SessionChanged -= HandleSessionChanged;
+        OverworldSessionHandoff.StateChanged -= HandleHandoffState;
     }
 
     void HandleHostClicked() => Request(SessionAction.Host);
@@ -75,21 +80,47 @@ public class SessionHud : MonoBehaviour
 
         if (SceneManager.GetActiveScene().name == _overworldSceneName)
             return;
+        
+        Time.timeScale = 1f;
+        OverworldSessionHandoff handoff = OverworldSessionHandoff.Local;
+        if (handoff != null && handoff.Manager == NetworkManager.Singleton)
+        {
+            handoff.Travel(_overworldSceneName);
+            return;
+        }
+        if (PlayerRoster.Local != null)
+        {
+            PlayerRoster.GoTo(_overworldSceneName);
+            return;
+        }
 
-        _returnButton.interactable = false;
+        if (NetworkManager.Singleton.SceneManager == null)
+        {
+            Debug.LogError("Cannot return: network scene management is disabled.");
+            return;
+        }
 
-        NetworkManager.Singleton.SceneManager.LoadScene(
-            _overworldSceneName,
-            LoadSceneMode.Single
-        );
+        NetworkManager.Singleton.SceneManager.LoadScene(_overworldSceneName, LoadSceneMode.Single);
     }
 
     void Request(SessionAction action)
     {
+        if (SessionManager.Local == null && OverworldSessionHandoff.Local != null)
+        {
+            var handoff = OverworldSessionHandoff.Local;
+            if (action == SessionAction.Disconnect) handoff.Disconnect();
+            else handoff.StartSession(action == SessionAction.Host);
+            return;
+        }
         SessionRequested?.Invoke(this, new SessionRequestedArgs { action = action });
     }
 
     void HandleSessionChanged(object sender, SessionManager.SessionChangedArgs e) => ApplyState(e);
+
+    void HandleHandoffState(SessionManager.SessionChangedArgs state)
+    {
+        if (SessionManager.Local == null || OverworldSessionHandoff.Local.IsTravelling) ApplyState(state);
+    }
 
     void ApplyState(SessionManager.SessionChangedArgs state)
     {
@@ -107,8 +138,12 @@ public class SessionHud : MonoBehaviour
             NetworkManager.Singleton.IsServer &&
             SceneManager.GetActiveScene().name != _overworldSceneName;
 
-        _returnButton.gameObject.SetActive(canReturn);
-        _returnButton.interactable = canReturn;
+        if (_returnButton != null)
+        {
+            _returnButton.gameObject.SetActive(canReturn);
+            _returnButton.interactable = canReturn;
+        }
+         
 
     }
 }
