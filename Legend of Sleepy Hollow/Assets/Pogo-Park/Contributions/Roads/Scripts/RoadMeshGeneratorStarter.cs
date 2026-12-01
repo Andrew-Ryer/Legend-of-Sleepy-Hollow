@@ -1,175 +1,428 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 public class RoadMeshGeneratorStarter : MonoBehaviour
 {
     public SplinePath splinePath;
-    public int rungs = 10;
-    public float width = 3f;
-    
-    // Added for the Stretch: Solid Road part of the assignment 
-    // Controls the vertical thickness of the road
-    // When it's 0 it should be flat like it previously was
-    public float roadThickness = 0f;
-    
-    public Material material;
-    public float textureRepeatLength = 2f;
-    public bool rebuildEveryFrame;
+    [Min(2)] public int rungs = 10;
+    [Min(0f)] public float width = 3f;
+    [Min(0f)] public float roadThickness;
+
+    public List<Material> materials = new List<Material>(); // Material slot 0 is the main road. Each slot after 0 creates one more strip on both sides, using that slot's material
+    [HideInInspector] public Material material; // material to use in case no material was assigned beforehand
+    public List<float> bandWidths = new List<float>(); // List of widths for each band/road
+
+    [Min(0f)] public float outerStripWidth = 5f;
+
+    [Min(0.001f)] public float textureRepeatLength = 2f;
+    public bool rebuildEveryFrame; // Now only rebuilds when something actually changed
     public float[] bankAngles;
-    
+
+    // Half-width from the spline center to the outside edge of all strips
+    public float TotalHalfWidth => GetBandOuterEdgeOffset(MaterialBandCount - 1);
+    public int BandCount => MaterialBandCount;
+
     MeshFilter _meshFilter;
     MeshRenderer _meshRenderer;
-    
+    Mesh _generatedMesh;
+
+    // Buffers are kept between builds so a rebuild doesn't allocate
+    readonly List<Vector3> _vertices = new List<Vector3>();
+    readonly List<Vector2> _uvs = new List<Vector2>();
+    List<int>[] _trianglesByBand = new List<int>[0];
+    int[][] _segmentStartsByBand = new int[0][];
+    Vector3[] _rungCenters = new Vector3[0];
+    Vector3[] _rungRights = new Vector3[0];
+    float[] _rungDistances = new float[0];
+    Material[] _rendererMaterials = new Material[0];
+
+    int _lastSignature;
+
+    int MaterialBandCount => materials != null && materials.Count > 0 ? materials.Count : 1;
+
+    // Returns the lateral distance from the spline center to a band's outer edge
+    public float GetBandOuterEdgeOffset(int bandIndex)
+    {
+        int lastBand = Mathf.Clamp(bandIndex, 0, MaterialBandCount - 1);
+        float edgeOffset = GetBandWidth(0) * 0.5f;
+        for (int band = 1; band <= lastBand; band++)
+            edgeOffset += GetBandWidth(band);
+        return edgeOffset;
+    }
+
+    float GetBandWidth(int bandIndex)
+    {
+        float legacyWidth = bandIndex == 0 ? width : outerStripWidth;
+        float value = bandWidths != null && bandIndex < bandWidths.Count ? bandWidths[bandIndex] : legacyWidth;
+        return Mathf.Max(0f, value);
+    }
+
+    // Returns the bank angle at the same spline parameter used to build the road
+    public float GetBankAngleAt(float parameter)
+    {
+        if (splinePath == null || bankAngles == null || bankAngles.Length == 0)
+            return 0f;
+
+        int segment = Mathf.Clamp((int)parameter, 0, splinePath.SegmentCount - 1);
+        int nextSegment = Mathf.Min(segment + 1, bankAngles.Length - 1);
+        segment = Mathf.Min(segment, bankAngles.Length - 1);
+        float t = Mathf.Clamp01(parameter - segment);
+        return Mathf.SmoothStep(bankAngles[segment], bankAngles[nextSegment], t);
+    }
+
+    // Returns a point on the top of the road at a lateral offset from its center
+    public Vector3 GetRoadTopSurfacePosition(float parameter, float lateralOffset)
+    {
+        if (splinePath == null)
+            return Vector3.zero;
+
+        Vector3 center = splinePath.SamplePoint(parameter);
+        Vector3 tangent = splinePath.SampleTangent(parameter).normalized;
+        float bankAngle = GetBankAngleAt(parameter);
+
+        Vector3 side = Vector3.Cross(Vector3.up, tangent).normalized;
+        if (tangent.sqrMagnitude > 0.001f)
+            side = Quaternion.AngleAxis(bankAngle, tangent) * side;
+        if (side.sqrMagnitude < 0.001f)
+            side = Vector3.right;
+
+        center += Vector3.up * Mathf.Abs(Mathf.Sin(bankAngle * Mathf.Deg2Rad) * GetBandWidth(0) * 0.5f);
+        center += Vector3.up * Mathf.Max(0f, roadThickness);
+        return center + side * lateralOffset;
+    }
+
     void Start()
     {
-        _meshFilter = gameObject.AddComponent<MeshFilter>();
-        _meshRenderer = gameObject.AddComponent<MeshRenderer>();
-        
+        if (splinePath == null)
+            splinePath = GetComponent<SplinePath>();
+
+        _meshFilter = GetComponent<MeshFilter>();
+        if (_meshFilter == null)
+            _meshFilter = gameObject.AddComponent<MeshFilter>();
+
+        _meshRenderer = GetComponent<MeshRenderer>();
+        if (_meshRenderer == null)
+            _meshRenderer = gameObject.AddComponent<MeshRenderer>();
+
         BuildRoadMesh();
     }
 
     void Update()
     {
-        if (rebuildEveryFrame)
-        {
+        if (!rebuildEveryFrame)
+            return;
+
+        // Checking a hash is far cheaper than rebuilding the mesh, so only rebuild on a real change
+        if (ComputeSignature() != _lastSignature)
             BuildRoadMesh();
+    }
+
+    void OnDestroy()
+    {
+        if (_generatedMesh != null)
+            Destroy(_generatedMesh);
+    }
+
+    // Hash of everything the mesh depends on
+    int ComputeSignature()
+    {
+        unchecked
+        {
+            int hash = 17;
+            hash = hash * 31 + rungs;
+            hash = hash * 31 + width.GetHashCode();
+            hash = hash * 31 + roadThickness.GetHashCode();
+            hash = hash * 31 + outerStripWidth.GetHashCode();
+            hash = hash * 31 + textureRepeatLength.GetHashCode();
+
+            if (materials != null && materials.Count > 0)
+            {
+                hash = hash * 31 + materials.Count;
+                for (int i = 0; i < materials.Count; i++)
+                    hash = hash * 31 + (materials[i] != null ? materials[i].GetInstanceID() : 0);
+            }
+            else
+            {
+                hash = hash * 31 + (material != null ? material.GetInstanceID() : 0);
+            }
+
+            if (bandWidths != null)
+            {
+                for (int i = 0; i < bandWidths.Count; i++)
+                    hash = hash * 31 + bandWidths[i].GetHashCode();
+            }
+
+            if (bankAngles != null)
+            {
+                for (int i = 0; i < bankAngles.Length; i++)
+                    hash = hash * 31 + bankAngles[i].GetHashCode();
+            }
+
+            if (splinePath != null)
+            {
+                hash = hash * 31 + splinePath.samplesPerSegment;
+                if (splinePath.points != null)
+                {
+                    for (int i = 0; i < splinePath.points.Length; i++)
+                    {
+                        Transform point = splinePath.points[i];
+                        hash = hash * 31 + (point != null ? point.position.GetHashCode() : 0);
+                    }
+                }
+            }
+
+            return hash;
         }
     }
 
     void BuildRoadMesh()
     {
-        List<Vector3> verts = new();
-        List<Vector2> uvs = new();
-        
+        if (splinePath == null)
+        {
+            Debug.LogError("RoadMeshGeneratorStarter needs a SplinePath reference.", this);
+            return;
+        }
+
+        if (splinePath.points == null || splinePath.points.Length < 4 ||
+            (splinePath.points.Length - 1) % 3 != 0)
+        {
+            Debug.LogError("SplinePath needs 3n + 1 control points before the road can be built.", this);
+            return;
+        }
+
+        // Control points may have moved since SplinePath last built its lookup table
+        splinePath.BuildDistanceTable();
+
+        int rungCount = Mathf.Max(2, rungs);
+        int bandCount = MaterialBandCount;
+        float thickness = Mathf.Max(0f, roadThickness);
+        float halfRoadWidth = GetBandWidth(0) * 0.5f;
+        float uvRepeatLength = Mathf.Max(0.001f, textureRepeatLength);
         Array.Resize(ref bankAngles, splinePath.SegmentCount + 1);
 
-        float thickness = Mathf.Max(0f, roadThickness); // Making sure that negatives in the inspector don't make the road go weird
-        
-        for (int i = 0; i < rungs; i++)
+        // Everything that depends only on the rung (not on the band or side) is worked out once here.
+        // Before, this was repeated for every band and side, about 11 times per rung.
+        CacheRungData(rungCount, halfRoadWidth);
+
+        _vertices.Clear();
+        _uvs.Clear();
+        PrepareTriangleLists(bandCount);
+
+        if (_segmentStartsByBand.Length != bandCount)
+            _segmentStartsByBand = new int[bandCount][];
+
+        for (int band = 0; band < bandCount; band++)
         {
-            // Get the distance to the rung
-            float fraction = i / (float)(rungs - 1);
-            float distance = splinePath.TotalLength * fraction;
-
-            // Use distance to look up u
-            float u = splinePath.ParameterAtDistance(distance);
-            
-            // Use u to get the center rung
-            Vector3 centerPoint = splinePath.SamplePoint(u);
-            Vector3 tangent = splinePath.SampleTangent(u);
-
-            int segment = (int)Mathf.Min(u, splinePath.SegmentCount - 1);
-            float t = u - segment;
-            float bankAngle = Mathf.SmoothStep(bankAngles[segment], bankAngles[segment + 1], t);
-            
-            // Calculate the "right" direction
-            Vector3 right = Vector3.Cross(Vector3.up, tangent).normalized;
-            right = Quaternion.AngleAxis(bankAngle, tangent) * right;
-
-            float halfWidth = width * 0.5f;
-            float lift = Mathf.Sin(bankAngle * Mathf.Deg2Rad) * halfWidth;
-            
-            centerPoint += Vector3.up * Mathf.Abs(lift);
-            
-            // Existing road ribbon will become the bottom of the road as well
-            Vector3 bottomLeftVert = centerPoint - right * halfWidth;
-            Vector3 bottomRightVert = centerPoint + right * halfWidth;
-            
-            // Create the top left and top right verts 
-            Vector3 topLeftVert = bottomLeftVert + Vector3.up * thickness;
-            Vector3 topRightVert = bottomRightVert + Vector3.up * thickness;
-            
-            // Four vertices per rung instead of the previous two 
-            // The side UVs use distance as their V coordinate so the side texture repeats along the road just like the top texture
-            verts.Add(bottomLeftVert);
-            verts.Add(bottomRightVert);
-            verts.Add(topLeftVert);
-            verts.Add(topRightVert);
-            
-            float v = distance/textureRepeatLength;
-            uvs.Add(new Vector2(0f, v));
-            uvs.Add(new Vector2(1f, v));
-            uvs.Add(new Vector2(0f, v));
-            uvs.Add(new Vector2(1f, v));
+            int sectionCount = band == 0 ? 1 : 2;
+            if (_segmentStartsByBand[band] == null || _segmentStartsByBand[band].Length != sectionCount)
+                _segmentStartsByBand[band] = new int[sectionCount];
         }
-        
-        List<int> triangles = new();
-        for (int i = 0; i < rungs - 1; i++)
+
+        // One ribbon section per material: slot 0 is the main road; each later
+        // slot adds a strip outside the previous strip on both sides
+        for (int band = 0; band < bandCount; band++)
         {
-            int rung = i * 4;
-            int nextRung = (i + 1) * 4;
-            
-            int bottomLeft = rung;
-            int bottomRight = rung + 1;
-            int topLeft = rung + 2;
-            int topRight = rung + 3;
-            
-            int nextBottomLeft = nextRung;
-            int nextBottomRight = nextRung + 1;
-            int nextTopLeft = nextRung + 2;
-            int nextTopRight = nextRung + 3;
-            
-            // Top surface of the road mesh
-            AddQuad(triangles, topLeft, nextTopLeft,topRight, nextTopRight);
-            
-            // Only if the road will have a thickness greater than zero
-            // If not just render the top part
-            if (thickness > 0f)
+            for (int sideIndex = 0; sideIndex < _segmentStartsByBand[band].Length; sideIndex++)
             {
-                // Bottom surface of road mesh
-                AddQuad(triangles, bottomLeft, bottomRight, nextBottomLeft, nextBottomRight);
-                
-                // Sides of the road
-                AddQuad(triangles, bottomLeft, nextBottomLeft, topLeft, nextTopLeft); // Left Side
-                AddQuad(triangles, bottomRight, topRight, nextBottomRight, nextTopRight); // Right side
+                _segmentStartsByBand[band][sideIndex] = _vertices.Count;
+
+                float leftOffset;
+                float rightOffset;
+                if (band == 0)
+                {
+                    leftOffset = -halfRoadWidth;
+                    rightOffset = halfRoadWidth;
+                }
+                else
+                {
+                    float innerDistance = GetBandOuterEdgeOffset(band - 1);
+                    float outerDistance = innerDistance + GetBandWidth(band);
+                    if (sideIndex == 0)
+                    {
+                        leftOffset = -outerDistance;
+                        rightOffset = -innerDistance;
+                    }
+                    else
+                    {
+                        leftOffset = innerDistance;
+                        rightOffset = outerDistance;
+                    }
+                }
+
+                for (int rung = 0; rung < rungCount; rung++)
+                {
+                    Vector3 centerPoint = _rungCenters[rung];
+                    Vector3 right = _rungRights[rung];
+
+                    Vector3 bottomLeft = centerPoint + right * leftOffset;
+                    Vector3 bottomRight = centerPoint + right * rightOffset;
+                    Vector3 topLeft = bottomLeft + Vector3.up * thickness;
+                    Vector3 topRight = bottomRight + Vector3.up * thickness;
+
+                    _vertices.Add(bottomLeft);
+                    _vertices.Add(bottomRight);
+                    _vertices.Add(topLeft);
+                    _vertices.Add(topRight);
+
+                    float v = _rungDistances[rung] / uvRepeatLength;
+                    _uvs.Add(new Vector2(0f, v));
+                    _uvs.Add(new Vector2(1f, v));
+                    _uvs.Add(new Vector2(0f, v));
+                    _uvs.Add(new Vector2(1f, v));
+                }
+            }
+        }
+
+        for (int band = 0; band < bandCount; band++)
+        {
+            List<int> triangles = _trianglesByBand[band];
+            foreach (int segmentStart in _segmentStartsByBand[band])
+            {
+                for (int rung = 0; rung < rungCount - 1; rung++)
+                {
+                    int current = segmentStart + rung * 4;
+                    int next = current + 4;
+
+                    // Top surface for this material
+                    AddQuad(triangles, current + 2, next + 2, current + 3, next + 3);
+
+                    if (thickness > 0f)
+                        AddQuad(triangles, current, current + 1, next, next + 1);
+                }
             }
         }
 
         if (thickness > 0f)
         {
-            // Beginning of the road
-            AddTriangle(triangles, 0, 2, 3);
-            AddTriangle(triangles, 0, 3, 1);
-            
-            // End of the road
-            int end = (rungs - 1) * 4;
-            AddTriangle(triangles, end, end + 1, end + 3);
-            AddTriangle(triangles, end, end + 3, end + 2);
+            int outerBand = bandCount - 1;
+            List<int> outerTriangles = _trianglesByBand[outerBand];
+            int leftOuterStart = _segmentStartsByBand[outerBand][0];
+            int rightOuterStart = bandCount == 1 ? leftOuterStart : _segmentStartsByBand[outerBand][1];
+
+            // Close the two outer side walls. Internal strip seams stay open so the generated surfaces join cleanly
+            for (int rung = 0; rung < rungCount - 1; rung++)
+            {
+                int leftCurrent = leftOuterStart + rung * 4;
+                int leftNext = leftCurrent + 4;
+                int rightCurrent = rightOuterStart + rung * 4;
+                int rightNext = rightCurrent + 4;
+                AddQuad(outerTriangles, leftCurrent, leftNext, leftCurrent + 2, leftNext + 2);
+                AddQuad(outerTriangles, rightCurrent + 1, rightCurrent + 3, rightNext + 1, rightNext + 3);
+            }
+
+            // End caps span the full width, from the far left edge to the far right
+            int firstLeft = leftOuterStart;
+            int firstRight = rightOuterStart + 1;
+            int lastLeft = leftOuterStart + (rungCount - 1) * 4;
+            int lastRight = rightOuterStart + (rungCount - 1) * 4 + 1;
+            AddQuad(outerTriangles, firstLeft, firstLeft + 2, firstRight, firstRight + 2);
+            AddQuad(outerTriangles, lastLeft, lastRight, lastLeft + 2, lastRight + 2);
         }
-        
-        
-        Mesh mesh = new();
-        mesh.vertices = verts.ToArray();
-        mesh.triangles = triangles.ToArray();
-        mesh.uv = uvs.ToArray();
-        mesh.RecalculateNormals();
-        mesh.RecalculateBounds();
 
-        _meshFilter.mesh = mesh;
-        _meshRenderer.material = material;
+        // Reuse the same Mesh object instead of creating and destroying one per rebuild
+        if (_generatedMesh == null)
+        {
+            _generatedMesh = new Mesh { name = "Generated Road Mesh" };
+            _generatedMesh.MarkDynamic();
+        }
+        else
+        {
+            _generatedMesh.Clear();
+        }
 
+        _generatedMesh.indexFormat = _vertices.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+        _generatedMesh.subMeshCount = bandCount;
+        _generatedMesh.SetVertices(_vertices);
+        _generatedMesh.SetUVs(0, _uvs);
+        for (int band = 0; band < bandCount; band++)
+            _generatedMesh.SetTriangles(_trianglesByBand[band], band);
+        _generatedMesh.RecalculateNormals();
+        _generatedMesh.RecalculateBounds();
+
+        if (_meshFilter.sharedMesh != _generatedMesh)
+            _meshFilter.sharedMesh = _generatedMesh;
+
+        _meshRenderer.sharedMaterials = GetRendererMaterials(bandCount);
+
+        // Taken after bankAngles was resized so the next Update doesn't see a false change
+        _lastSignature = ComputeSignature();
     }
-    
-    // Adds two triangles to form one rectangular face
+
+    void CacheRungData(int rungCount, float halfRoadWidth)
+    {
+        if (_rungCenters.Length != rungCount)
+        {
+            _rungCenters = new Vector3[rungCount];
+            _rungRights = new Vector3[rungCount];
+            _rungDistances = new float[rungCount];
+        }
+
+        float totalLength = splinePath.TotalLength;
+
+        for (int rung = 0; rung < rungCount; rung++)
+        {
+            float fraction = rung / (float)(rungCount - 1);
+            float distance = totalLength * fraction;
+            float u = splinePath.ParameterAtDistance(distance);
+            Vector3 centerPoint = splinePath.SamplePoint(u);
+            Vector3 tangent = splinePath.SampleTangent(u).normalized;
+
+            int splineSegment = Mathf.Min((int)u, splinePath.SegmentCount - 1);
+            float t = u - splineSegment;
+            float bankAngle = Mathf.SmoothStep(bankAngles[splineSegment], bankAngles[splineSegment + 1], t);
+
+            Vector3 right = Vector3.Cross(Vector3.up, tangent).normalized;
+            right = Quaternion.AngleAxis(bankAngle, tangent) * right;
+            centerPoint += Vector3.up * Mathf.Abs(Mathf.Sin(bankAngle * Mathf.Deg2Rad) * halfRoadWidth);
+
+            _rungCenters[rung] = centerPoint;
+            _rungRights[rung] = right;
+            _rungDistances[rung] = distance;
+        }
+    }
+
+    void PrepareTriangleLists(int bandCount)
+    {
+        if (_trianglesByBand.Length != bandCount)
+        {
+            _trianglesByBand = new List<int>[bandCount];
+            for (int band = 0; band < bandCount; band++)
+                _trianglesByBand[band] = new List<int>();
+        }
+        else
+        {
+            for (int band = 0; band < bandCount; band++)
+                _trianglesByBand[band].Clear();
+        }
+    }
+
+    Material[] GetRendererMaterials(int count)
+    {
+        if (_rendererMaterials.Length != count)
+            _rendererMaterials = new Material[count];
+
+        if (materials != null && materials.Count > 0)
+        {
+            for (int i = 0; i < count; i++)
+                _rendererMaterials[i] = i < materials.Count ? materials[i] : null;
+        }
+        else
+        {
+            _rendererMaterials[0] = material;
+        }
+
+        return _rendererMaterials;
+    }
+
     static void AddQuad(List<int> triangles, int a, int b, int c, int d)
     {
         triangles.Add(a);
         triangles.Add(b);
         triangles.Add(c);
-
         triangles.Add(b);
         triangles.Add(d);
         triangles.Add(c);
     }
-    
-    // Adds one triangle
-    // Will be used to adding the surfaces at the ends of the road
-    static void AddTriangle(List<int> triangles, int a, int b, int c)
-    {
-        triangles.Add(a);
-        triangles.Add(b);
-        triangles.Add(c);
-    }
-    
 }
