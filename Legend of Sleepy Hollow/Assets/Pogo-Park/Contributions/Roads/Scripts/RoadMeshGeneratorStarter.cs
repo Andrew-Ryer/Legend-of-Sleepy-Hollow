@@ -179,6 +179,10 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
         int rungCount = Mathf.Max(2, rungs);
         int bandCount = MaterialBandCount;
         float thickness = Mathf.Max(0f, roadThickness);
+
+        // The mesh is stored in local space, so convert the world-up thickness offset too
+        Vector3 localTopOffset = transform.InverseTransformVector(Vector3.up * thickness);
+
         float halfRoadWidth = GetBandWidth(0) * 0.5f;
         float uvRepeatLength = Mathf.Max(0.001f, textureRepeatLength);
 
@@ -243,8 +247,8 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
 
                     Vector3 bottomLeft = centerPoint + right * leftOffset;
                     Vector3 bottomRight = centerPoint + right * rightOffset;
-                    Vector3 topLeft = bottomLeft + Vector3.up * thickness;
-                    Vector3 topRight = bottomRight + Vector3.up * thickness;
+                    Vector3 topLeft = bottomLeft + localTopOffset;
+                    Vector3 topRight = bottomRight + localTopOffset;
 
                     _vertices.Add(bottomLeft);
                     _vertices.Add(bottomRight);
@@ -358,8 +362,10 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
             Vector3 tangent = splinePath.SampleTangent(u).normalized;
             Vector3 right = Vector3.Cross(Vector3.up, tangent).normalized;
 
-            _rungCenters[rung] = centerPoint;
-            _rungRights[rung] = right;
+            // Spline samples are world-space, but mesh vertices are local-space
+            // Convert them so the road object's transform is applied only once
+            _rungCenters[rung] = transform.InverseTransformPoint(centerPoint);
+            _rungRights[rung] = transform.InverseTransformVector(right);
             _rungDistances[rung] = distance;
         }
     }
