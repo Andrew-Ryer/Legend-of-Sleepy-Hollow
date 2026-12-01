@@ -10,7 +10,7 @@ public abstract class Interactable_SS : NetworkBehaviour
         if (!IsServer) return;
 
         //validate CanInteract before calling the subclass behavior.
-        Debug.Log($"Requesting server interact for {heldItem.ObjectType_SS}");
+        // Debug.Log($"Requesting server interact for {heldItem.ObjectType_SS}");
         Interact(heldItem);
     }
 
@@ -19,7 +19,7 @@ public abstract class Interactable_SS : NetworkBehaviour
         if (!IsServer) return;
 
         //validate CanInteract before calling the subclass behavior.
-        Debug.Log($"Requesting server let go for {heldItem.ObjectType_SS}");
+        // Debug.Log($"Requesting server let go");
         LetGo(heldItem);
     }
 
