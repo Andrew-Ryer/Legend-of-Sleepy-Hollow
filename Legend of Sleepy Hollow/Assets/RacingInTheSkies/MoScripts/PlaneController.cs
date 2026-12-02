@@ -22,11 +22,7 @@ public class PlaneControllers : NetworkBehaviour
     float savedYVelocity = 0.0f;
     RacingGameManager racingGameManager;
     bool hasStartedMoving = false;
-    [SerializeField] TextMeshProUGUI altitudeText;
-    [SerializeField] TextMeshProUGUI moveSpeedText;
-    [SerializeField] TextMeshProUGUI verticalSpeedText;
-    [SerializeField] TextMeshProUGUI headingText;
-
+    
     void Start()
     {
         if (!IsOwner) return;
@@ -52,13 +48,9 @@ public class PlaneControllers : NetworkBehaviour
         {
             // Debug.Log("Race started: " + raceStarted);
             // Debug.Log("Altitude: " + rb.position.y);
-            altitudeText.text = "Altitude: " + rb.position.y;
             // Debug.Log("Move Speed: " + rb.linearVelocity.x);
-            moveSpeedText.text = "Move Speed: " + rb.linearVelocity.x;
             // Debug.Log("Vertical Speed: " + rb.angularVelocity.z);
-            verticalSpeedText.text = "Vertical Speed: " + rb.angularVelocity.z;
             // Debug.Log("Heading : "  + rb.rotation.y);
-            headingText.text = "Heading: " + rb.rotation.y;
             // This is to prevent the plane from pitching farther
             // without pressing any buttons
             rb.angularVelocity = new Vector3(0f, 0f, 0f);
