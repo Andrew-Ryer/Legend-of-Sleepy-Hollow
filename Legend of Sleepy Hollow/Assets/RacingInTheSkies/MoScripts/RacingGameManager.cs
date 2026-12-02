@@ -73,7 +73,7 @@ public class RacingGameManager : NetworkBehaviour
     {
         if (!IsServer) return;
         
-        Debug.Log("A plane crosses finish line!");
+        // Debug.Log("A plane crosses finish line!");
     }
     
     void HandleConnectionEvent(NetworkManager networkManager, ConnectionEventData eventData)
