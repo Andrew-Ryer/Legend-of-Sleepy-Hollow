@@ -116,7 +116,7 @@ public class HorsemenGameManager : NetworkBehaviour
         if (finishGame) 
         {
             FinishedMiniGame();
-            endCount++;
+            
            
 
         }
