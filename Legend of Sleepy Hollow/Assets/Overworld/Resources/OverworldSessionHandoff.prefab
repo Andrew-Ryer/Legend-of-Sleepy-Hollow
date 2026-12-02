@@ -45,11 +45,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OverworldSessionHandoff
   _destinations:
-  - scene: Headless
-    driver: 0
-    hostButtonPath: 
-    clientButtonPath: 
-    playerPrefab: {fileID: 0}
   - scene: 3AM Arcade
     driver: 4
     hostButtonPath: Canvas/NetworkUI/HostButton
@@ -80,10 +75,5 @@ MonoBehaviour:
     hostButtonPath: 
     clientButtonPath: 
     playerPrefab: {fileID: 0}
-  - scene: SeashellScramble
-    driver: 1
-    hostButtonPath: 
-    clientButtonPath: 
-    playerPrefab: {fileID: 4169265970862907371, guid: 561d3ebfbf0ca319d92c6eeddf91968e, type: 3}
   _sessionPrefab: {fileID: 8476210188761981987, guid: b691c02226f03133dbe628aab1be35f5, type: 3}
   _hudPrefab: {fileID: 4084421820227248447, guid: 176d5615aaee022b18f8ab9e84d82348, type: 3}
