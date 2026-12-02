@@ -710,6 +710,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CameraFollow
   ShowTopMostFoldoutHeaderGroup: 1
+  cameraOffset: {x: -5, y: 1, z: 0}
 --- !u!114 &-2703059693553448045
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -724,4 +725,3 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CountdownToRace
   ShowTopMostFoldoutHeaderGroup: 1
   timeLeft: 5
-  timerIsRunning: 1
