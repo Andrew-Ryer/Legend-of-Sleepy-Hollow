@@ -3406,6 +3406,52 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 617486154}
   m_Mesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &649690975
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 649690976}
+  - component: {fileID: 649690977}
+  m_Layer: 0
+  m_Name: DisappearingObject
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &649690976
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 649690975}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 25, y: 5, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1468997376}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &649690977
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 649690975}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6bdf4dc8c41454d918f05d7aa7875980, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DisappearGameObject
+  disappearObject: {fileID: 1468997372}
 --- !u!1 &651501230
 GameObject:
   m_ObjectHideFlags: 0
@@ -7144,7 +7190,6 @@ GameObject:
   - component: {fileID: 1468997375}
   - component: {fileID: 1468997374}
   - component: {fileID: 1468997373}
-  - component: {fileID: 1468997377}
   m_Layer: 0
   m_Name: disappearObject
   m_TagString: disappearObject
@@ -7238,26 +7283,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1468997372}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 25, y: 5, z: 0}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 5, y: 5, z: 5}
   m_ConstrainProportionsScale: 1
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 649690976}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1468997377
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1468997372}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6bdf4dc8c41454d918f05d7aa7875980, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DisappearGameObject
-  disappearObject: {fileID: 1468997372}
 --- !u!1 &1512037974
 GameObject:
   m_ObjectHideFlags: 0
@@ -8009,8 +8041,8 @@ GameObject:
   - component: {fileID: 1619101949}
   - component: {fileID: 1619101952}
   - component: {fileID: 1619101951}
-  - component: {fileID: 1619101950}
   - component: {fileID: 1619101953}
+  - component: {fileID: 1619101950}
   m_Layer: 0
   m_Name: FinishLineTrigger
   m_TagString: Untagged
@@ -8045,6 +8077,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8f4e2cf8f1cb54e049eb7c023dd0ca1e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FinishLineTrigger
+  ShowTopMostFoldoutHeaderGroup: 1
   gameManager: {fileID: 1609691717}
   sessionManager: {fileID: 760199245}
   finishLineText: {fileID: 336032104}
@@ -10342,4 +10375,4 @@ SceneRoots:
   - {fileID: 189746906}
   - {fileID: 1609691715}
   - {fileID: 238525395}
-  - {fileID: 1468997376}
+  - {fileID: 649690976}

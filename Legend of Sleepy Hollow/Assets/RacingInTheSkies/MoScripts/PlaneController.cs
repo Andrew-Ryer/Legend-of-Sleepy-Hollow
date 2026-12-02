@@ -46,9 +46,9 @@ public class PlaneControllers : NetworkBehaviour
         if (hasStartedMoving)
         {
             // Debug.Log("Race started: " + raceStarted);
-            Debug.Log("Vertical Speed: " + rb.angularVelocity.z);
-            Debug.Log("Move Speed: " + rb.linearVelocity.x);
-            Debug.Log("Altitude: " + rb.position.y);
+            // Debug.Log("Vertical Speed: " + rb.angularVelocity.z);
+            // Debug.Log("Move Speed: " + rb.linearVelocity.x);
+            // Debug.Log("Altitude: " + rb.position.y);
             // Debug.Log("Heading : "  + rb.rotation.y);
             // This is to prevent the plane from pitching farther
             // without pressing any buttons

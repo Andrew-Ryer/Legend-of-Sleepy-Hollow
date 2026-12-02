@@ -19,11 +19,11 @@ public class FinishLineTrigger : NetworkBehaviour
         
         if (other.gameObject.CompareTag("Plane"))
         {
-            Debug.Log("Player: " + other.gameObject.GetComponent<NetworkObject>().OwnerClientId + " crossed finish line.");
+            // Debug.Log("Player: " + other.gameObject.GetComponent<NetworkObject>().OwnerClientId + " crossed finish line.");
             // Debug.Log(typeof(other.gameObject.GetComponent<NetworkObject>().OwnerClientId));
             finishLineText.gameObject.SetActive(true);
             someoneFinished.Value = true;
-            Debug.Log("Did someone finish? " + someoneFinished.Value);
+            // Debug.Log("Did someone finish? " + someoneFinished.Value);
             // playerFinished.Value = other.gameObject.GetComponent<NetworkObject>().OwnerClientId;
             // finishLineText.enabled = true;
             finishLineText.text = "Player: " + other.gameObject.GetComponent<NetworkObject>().OwnerClientId +
