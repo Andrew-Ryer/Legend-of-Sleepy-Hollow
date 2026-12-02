@@ -1,3 +1,4 @@
+using System;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
@@ -5,7 +6,7 @@ using UnityEngine;
 public class CountdownToRace : NetworkBehaviour
 {
     [SerializeField] float timeLeft = 5;
-    [SerializeField] bool timerIsRunning = true;
+    bool timerIsRunning = false;
 
     public void StartTimer()
     {
