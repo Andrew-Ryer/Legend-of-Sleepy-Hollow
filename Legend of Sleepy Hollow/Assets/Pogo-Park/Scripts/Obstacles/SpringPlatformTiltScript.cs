@@ -2,8 +2,9 @@ using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
+// Script for a tilting platform obstacle that tilts when stood on
 [RequireComponent(typeof(NetworkObject), typeof(Rigidbody))]
-public class BalancePlatformTilt : NetworkBehaviour
+public class SpringPlatformTiltScript : NetworkBehaviour
 {
     [Header("Platform")]
     [SerializeField] Rigidbody _body;
