@@ -12,8 +12,11 @@ public class HorsemenGameManager : NetworkBehaviour
 
     [SerializeField] private GameObject playerPrefab;
     [SerializeField] private Transform[] spawnPoints;
+    [SerializeField] private bool finishGame = false;
 
     int spawnIndex = 0;
+    private int place = 0;
+    int endCount = 0;
 
 
     public override void OnNetworkSpawn()
@@ -35,7 +38,7 @@ public class HorsemenGameManager : NetworkBehaviour
 
     private void Awake()
     {
-
+        vehicleIDs.Clear();
     }
 
     void Start()
@@ -53,7 +56,7 @@ public class HorsemenGameManager : NetworkBehaviour
     {
         if(NetworkManager.Singleton.ConnectedClientsIds.Count >= 2)
         {
-            print("Game start");
+           
         }
         playerID.Add(clientID);
         SpawnPlayerForClient(clientID);
@@ -62,7 +65,6 @@ public class HorsemenGameManager : NetworkBehaviour
 
     private void Horsemen_OnKillevent(ulong clientID)
     {
-        Debug.Log("Player " + clientID);
         vehicleIDs.Add(clientID);
     }
 
@@ -77,16 +79,17 @@ public class HorsemenGameManager : NetworkBehaviour
             }
         }
 
-       for(int i = 0; i < vehicleIDs.Count; i++ )
+       for(int i = vehicleIDs.Count - 1; i >= 0; i-- )
         {
 
 
-            int place = i + 1;
+            place++;
+
             Debug.Log("Place: " + place + ": " + vehicleIDs[i]);
            
 
         }
-        //Time.timeScale = 0;
+        Time.timeScale = 0;
 
     }
 
@@ -110,10 +113,11 @@ public class HorsemenGameManager : NetworkBehaviour
         if (!IsServer) { return; }
         
 
-        if (vehicleIDs.Count == playerID.Count - 1) 
+        if (finishGame) 
         {
-            Debug.Log("Game finished");
             FinishedMiniGame();
+            endCount++;
+           
 
         }
 
