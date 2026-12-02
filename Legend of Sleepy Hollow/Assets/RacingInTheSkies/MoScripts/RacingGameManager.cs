@@ -73,7 +73,19 @@ public class RacingGameManager : NetworkBehaviour
     {
         if (!IsServer) return;
         
-        Debug.Log("A plane crosses finish line!");
+        // Debug.Log("A plane crosses finish line!");
+    }
+    
+    void HandleConnectionEvent(NetworkManager networkManager, ConnectionEventData eventData)
+    {
+        Debug.Assert(IsServer);
+        UpdatePlayerCount();
+    }
+
+    void UpdatePlayerCount()
+    {
+        // Only the server writes NetworkVariables. Clients receive the updated value.
+        playerCount.Value = NetworkManager.ConnectedClientsIds.Count;
     }
     
     void HandleConnectionEvent(NetworkManager networkManager, ConnectionEventData eventData)
