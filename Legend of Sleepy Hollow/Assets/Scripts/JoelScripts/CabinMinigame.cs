@@ -1,6 +1,8 @@
+using System.Collections;
 using TMPro;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public sealed class CabinMinigame : MonoBehaviour
 {
@@ -16,6 +18,8 @@ public sealed class CabinMinigame : MonoBehaviour
     [SerializeField] GameTeam _realmTeam;
     [SerializeField, Min(12f)] float _labelPixelHeight = 24f;
 
+    static CabinMinigame _enteringCabin;
+    TextMeshPro _nameLabel;
     Camera _labelCamera;
     bool _completed;
     bool _entryRequested;
