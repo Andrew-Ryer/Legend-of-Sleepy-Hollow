@@ -47,7 +47,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2567488379
+  GlobalObjectIdHash: 2857316817
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -491,6 +491,7 @@ MonoBehaviour:
   _movementSpeed: 4
   _rotationSpeed: 10
   _bounceDamping: 2
+  jump: {fileID: 8300000, guid: 42e703cbf4f0a6e42b646dd416b08949, type: 3}
 --- !u!114 &2148890587232080235
 MonoBehaviour:
   m_ObjectHideFlags: 0
