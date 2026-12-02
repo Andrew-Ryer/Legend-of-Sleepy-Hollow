@@ -10,11 +10,6 @@ public class DisappearGameObject : MonoBehaviour
 
     private void FixedUpdate()
     {
-        /*if (_isDisappear)
-        {
-            secondsSinceDisappear += Time.deltaTime;
-            Debug.Log((int) secondsSinceDisappear + " seconds since disappear.");
-        }*/
         UpdateTimer();
     }
 
@@ -22,11 +17,10 @@ public class DisappearGameObject : MonoBehaviour
     {
         if (collision.gameObject.CompareTag("Plane"))
         {
-            Debug.Log(collision.gameObject + " hits the object!");
-            Debug.Log(gameObject.GetComponentInChildren(typeof(Rigidbody)) + " object is active!");
-            // disappearObject.gameObject.SetActive(false);
-            // _isDisappear = true;
-            // Debug.Log("Did it disappear? " + _isDisappear);
+            disappearObject.GetComponent<Renderer>().enabled = false;
+            disappearObject.GetComponent<Collider>().enabled = false;
+            _isDisappear = true;
+            Debug.Log("Did it disappear? " + _isDisappear);
             StartTimer();
         }
     }
@@ -43,18 +37,19 @@ public class DisappearGameObject : MonoBehaviour
 
     public float UpdateTimer()
     {
-        // Debug.Log("Hi!");
         // Debug.Log(timerIsRunning);
         if (timerIsRunning)
         {
             secondsSinceDisappear += Time.deltaTime;
-            // Debug.Log(secondsSinceDisappear + "seconds since disappear!");
+            Debug.Log((int) secondsSinceDisappear + " seconds since disappear!");
         }
 
         if ((int) secondsSinceDisappear >= 3)
         {
             StopTimer();
-            // Debug.Log(secondsSinceDisappear + "seconds since disappear!");
+            Debug.Log((int) secondsSinceDisappear + " seconds since disappear!");
+            disappearObject.GetComponent<Renderer>().enabled = true;
+            disappearObject.GetComponent<Collider>().enabled = true;
         }
         return secondsSinceDisappear;
     }
