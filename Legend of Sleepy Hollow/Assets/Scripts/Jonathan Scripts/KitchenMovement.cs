@@ -1,3 +1,4 @@
+using System.Linq;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -13,6 +14,8 @@ public class KitchenMovement : NetworkBehaviour
     [SerializeField] private GameObject cinemachineCamera;
     [SerializeField] private Transform cameraTransform;
     [SerializeField] private Animator animator;
+    [SerializeField] private GameObject mortalPrefab;
+    [SerializeField] private GameObject ghostPrefab;
     public float speed = 5f;
     public ulong OwnerClientId => NetworkObject.OwnerClientId;
 
@@ -28,6 +31,52 @@ public class KitchenMovement : NetworkBehaviour
     {
         rb = GetComponentInChildren<Rigidbody>();
     }
+
+
+    private void OnEnable()
+    {
+        PlayerRoster.SceneArrived += OnSceneArrived;
+    }
+
+    private void OnDisable()
+    {
+        PlayerRoster.SceneArrived -= OnSceneArrived;
+    }
+
+    private void OnSceneArrived(object sender, PlayerRoster.SceneArrivedArgs args)
+    {
+        if (args.sceneName != UnityEngine.SceneManagement.SceneManager.GetActiveScene().name)
+            return;
+
+        if (!IsServer)
+            return;
+    }
+
+    private System.Collections.IEnumerator CheckRosterAfterSpawn()
+    {
+        while (PlayerRoster.Local == null)
+            yield return null;
+
+        var entry = PlayerRoster.Local.FindByClientId(OwnerClientId);
+
+        while (!entry.HasValue)
+        {
+            yield return new WaitForSeconds(0.5f);
+
+            if (PlayerRoster.Local == null)
+                continue;
+
+            entry = PlayerRoster.Local.FindByClientId(OwnerClientId);
+        }
+
+        var player = entry.Value;
+
+        Debug.Log($"Assigned Player: {player.Username}");
+        Debug.Log($"Player ID: {player.PlayerId}");
+        Debug.Log($"Client ID: {player.ClientId}");
+        Debug.Log($"Team: {player.Team}");
+        Debug.Log($"Color: {player.ColorIndex}");
+    }
     public override void OnNetworkSpawn()
     {
         name = $"Server Movement Player {OwnerClientId}";
@@ -39,10 +88,12 @@ public class KitchenMovement : NetworkBehaviour
 
         if (cinemachineCamera != null)
             cinemachineCamera.SetActive(IsOwner);
-
+        /*
         Debug.Log(
             $"[ServerMovement] {name} spawned | ownerClientId={OwnerClientId} | " +
             $"position={transform.position} | isOwner={IsOwner} | isServer={IsServer} | isClient={IsClient}");
+        */
+        StartCoroutine(CheckRosterAfterSpawn());
     }
 
     public override void OnNetworkDespawn()
@@ -51,11 +102,13 @@ public class KitchenMovement : NetworkBehaviour
     }
     void Start()
     {
+        /*
         if (NetworkManager.Singleton != null &&
             !NetworkManager.Singleton.IsListening)
         {
             NetworkManager.Singleton.StartHost();
         }
+        */
     }
     void Update()
     {

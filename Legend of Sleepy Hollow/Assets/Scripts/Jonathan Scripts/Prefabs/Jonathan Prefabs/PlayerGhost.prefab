@@ -5536,7 +5536,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 4096318721
+  GlobalObjectIdHash: 2420599398
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -5614,6 +5614,8 @@ MonoBehaviour:
   cinemachineCamera: {fileID: 345438479166819506}
   cameraTransform: {fileID: 7266225027724528554}
   animator: {fileID: 3353958014244981811}
+  mortalPrefab: {fileID: 2986326518283731768, guid: 0cc38d5eb864b3e47b00e33ce0558eca, type: 3}
+  ghostPrefab: {fileID: 2986326518283731768}
   speed: 10
 --- !u!114 &4722841116849433871
 MonoBehaviour:
