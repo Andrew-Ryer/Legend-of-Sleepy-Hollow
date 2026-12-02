@@ -210,6 +210,7 @@ public class SessionStateMachine : NetworkBehaviour
         }
 
         _winnerClientId.Value = winnerClientId;
+        PointScoring.AwardWinnerPoint(winnerClientId);
         ChangePhase(SessionPhase.GameOver, reason);
     }
 
