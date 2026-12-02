@@ -20,9 +20,9 @@ public class Horsemen : NetworkBehaviour
         if (!IsServer) {return; }
         if (other.gameObject.TryGetComponent<Vehicle>(out Vehicle vehicle))
         {
-            print("got hit");
-           ulong clientID = vehicle.GetuID();
-
+           
+           ulong clientID = vehicle.NetworkObject.OwnerClientId;
+            Debug.Log("got hit: " + clientID);
             OnKillevent?.Invoke(clientID);
 
 
@@ -35,6 +35,7 @@ public class Horsemen : NetworkBehaviour
 
     void Update()
     {
+        if(!IsServer)
         if (move)
         {
             Vector3 newPos = transform.position += new Vector3(0, 0, direction) * speed * Time.deltaTime;

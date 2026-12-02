@@ -468,6 +468,7 @@ GameObject:
   - component: {fileID: -4245641856586614780}
   - component: {fileID: 1642787854562162966}
   - component: {fileID: -2703059693553448045}
+  - component: {fileID: 6344299162242120971}
   m_Layer: 0
   m_Name: Plane_Networked
   m_TagString: Plane
@@ -634,6 +635,10 @@ MonoBehaviour:
   rb: {fileID: 4369100764048930832}
   speed: {x: 10, y: 0, z: 0}
   topSpeed: {x: 100, y: 0, z: 0}
+  altitudeText: {fileID: 2664324016762175017, guid: dffa87bb3daf246f0a67052a4781bff4, type: 3}
+  moveSpeedText: {fileID: 8355134081876574015, guid: b635b0c0fcd824a43a407b1d82abb75f, type: 3}
+  verticalSpeedText: {fileID: 4677648576873359380, guid: 90d58253083574ff8aa94de7d138167a, type: 3}
+  headingText: {fileID: 1245218323853011375, guid: 6dab908fd32ba400290630584048c20e, type: 3}
 --- !u!114 &2802895850930213997
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -710,6 +715,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CameraFollow
   ShowTopMostFoldoutHeaderGroup: 1
+  cameraOffset: {x: -5, y: 1, z: 0}
 --- !u!114 &-2703059693553448045
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -724,4 +730,100 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CountdownToRace
   ShowTopMostFoldoutHeaderGroup: 1
   timeLeft: 5
-  timerIsRunning: 1
+--- !u!82 &6344299162242120971
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5812966747555088641}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 8300000, guid: 8c36c1083bd364b0285b3f7f89c3bd96, type: 3}
+  m_PlayOnAwake: 1
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 1
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
