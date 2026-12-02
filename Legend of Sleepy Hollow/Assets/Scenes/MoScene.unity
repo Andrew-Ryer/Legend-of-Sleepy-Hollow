@@ -3197,7 +3197,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CountdowntoRace
   ShowTopMostFoldoutHeaderGroup: 1
   timeLeft: 5
-  timerIsRunning: 1
 --- !u!1 &590975564
 GameObject:
   m_ObjectHideFlags: 0
@@ -8246,7 +8245,6 @@ GameObject:
   - component: {fileID: 1619101951}
   - component: {fileID: 1619101953}
   - component: {fileID: 1619101950}
-  - component: {fileID: 1619101953}
   m_Layer: 0
   m_Name: FinishLineTrigger
   m_TagString: Untagged

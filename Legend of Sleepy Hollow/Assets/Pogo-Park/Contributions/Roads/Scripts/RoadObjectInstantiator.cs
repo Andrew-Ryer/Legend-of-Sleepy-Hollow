@@ -217,9 +217,6 @@ public class RoadObjectInstantiator : MonoBehaviour
             return true;
         }
 
-        if (_objectCount <= 0)
-            return;
-
         if (_splinePath.points == null || _splinePath.points.Length < 4 ||
             (_splinePath.points.Length - 1) % 3 != 0)
         {
@@ -231,7 +228,6 @@ public class RoadObjectInstantiator : MonoBehaviour
         // placement distances continue to match the current curve
         _splinePath.BuildDistanceTable();
         float pathLength = _splinePath.TotalLength;
-        float edgeOffset = Mathf.Abs(_distanceFromCenter);
 
         if (_roadMesh == null)
         {
@@ -464,11 +460,9 @@ public class RoadObjectInstantiator : MonoBehaviour
             hash = hash * 31 + _instancesPerFrame;
             hash = hash * 31 + _alignToRoad.GetHashCode();
             hash = hash * 31 + _rebuildEveryFrame.GetHashCode();
-            hash = hash * 31 + _alignToRoadEdge.GetHashCode();
             hash = hash * 31 + _useLeftEdge.GetHashCode();
             hash = hash * 31 + _spawnOnBothSides.GetHashCode();
             hash = hash * 31 + _edgeInset.GetHashCode();
-            hash = hash * 31 + _distanceFromCenter.GetHashCode();
             hash = hash * 31 + (_objectsParent != null ? _objectsParent.GetInstanceID() : 0);
 
             if (_objectCountsByRow != null)

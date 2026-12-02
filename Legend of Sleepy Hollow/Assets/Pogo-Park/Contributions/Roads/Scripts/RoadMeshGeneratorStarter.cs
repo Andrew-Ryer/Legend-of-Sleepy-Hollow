@@ -409,19 +409,8 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
         triangles.Add(a);
         triangles.Add(b);
         triangles.Add(c);
-
         triangles.Add(b);
         triangles.Add(d);
         triangles.Add(c);
     }
-    
-    // Adds one triangle
-    // Will be used to adding the surfaces at the ends of the road
-    static void AddTriangle(List<int> triangles, int a, int b, int c)
-    {
-        triangles.Add(a);
-        triangles.Add(b);
-        triangles.Add(c);
-    }
-    
 }
