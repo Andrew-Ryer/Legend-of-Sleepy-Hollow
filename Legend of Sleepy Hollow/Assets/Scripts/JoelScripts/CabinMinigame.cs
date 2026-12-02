@@ -2,6 +2,7 @@ using System.Collections;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class CabinMinigame : MonoBehaviour
 {
@@ -44,14 +45,18 @@ public class CabinMinigame : MonoBehaviour
         PlayerController player = other.GetComponentInParent<PlayerController>();
         if (_enteringCabin != null || player == null || !player.IsSpawned || !player.IsOwner || !player.IsHost) return;
 
-        if (!Loader.CanLoad(_sceneName)) return;
+        if (!Application.CanStreamedLevelBeLoaded(_sceneName))
+        {
+            Debug.LogError($"Cabin scene '{_sceneName}' is missing from the Scene List.", this);
+            return;
+        }
 
         PlayerRoster.Local.EnterCabinRpc(_sceneName);
     }
 
     public static void EnterScene(string sceneName)
     {
-        if (_enteringCabin != null || !Loader.CanLoad(sceneName)) return;
+        if (_enteringCabin != null) return;
         _enteringCabin = FindFirstObjectByType<CabinMinigame>();
         if (_enteringCabin != null)
             _enteringCabin.StartCoroutine(_enteringCabin.EnterMinigame(sceneName));
@@ -84,6 +89,6 @@ public class CabinMinigame : MonoBehaviour
             yield return null;
         }
 
-        Loader.Load(sceneName);
+        SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
     }
 }
