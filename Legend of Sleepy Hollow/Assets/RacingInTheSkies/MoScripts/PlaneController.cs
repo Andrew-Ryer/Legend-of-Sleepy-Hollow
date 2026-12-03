@@ -124,14 +124,7 @@ public class PlaneControllers : NetworkBehaviour
             turnInput =
                 (keyboard.dKey.isPressed ? 1f : 0f) -
                 (keyboard.aKey.isPressed ? 1f : 0f);
-
-            // boostHeld = keyboard.spaceKey.isPressed;
-            // brakeHeld = keyboard.bKey.isPressed;
             
-            // The space button will give the plane
-            // temporary boost as long as the space button
-            // is held or
-            // a gradual boost until you hit top speed
             if (Keyboard.current.spaceKey.isPressed)
             {
                 if (rb.linearVelocity.x < topSpeed.x)
@@ -139,7 +132,7 @@ public class PlaneControllers : NetworkBehaviour
                     rb.linearVelocity += speed;
                 }
             }
-        
+         
             // I am thinking of adding a button
             // if you press b then the plane slows down
             // it will gradually slow down until 
@@ -151,6 +144,8 @@ public class PlaneControllers : NetworkBehaviour
                     rb.linearVelocity -= speed;
                 }
             }
+            // boostHeld = (keyboard.spaceKey.isPressed ? true : false);
+            // brakeHeld = (keyboard.bKey.isPressed ? true : false);
         }
 
         // D turns right, A turns left
@@ -389,7 +384,11 @@ public class PlaneControllers : NetworkBehaviour
 //             horizontal.y = savedYVelocity;
 //             rb.linearVelocity = horizontal;
 //         
-//             
+//             // The space button will give the plane
+//             // temporary boost as long as the space button
+//             // is held or
+//             // a gradual boost until you hit top speed
+//             }
 //         }
 //     }
 // }
