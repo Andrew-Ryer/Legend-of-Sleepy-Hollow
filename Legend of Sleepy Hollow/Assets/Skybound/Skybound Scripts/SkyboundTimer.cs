@@ -1,6 +1,7 @@
+using System;
+using TMPro;
 using Unity.Netcode;
 using UnityEngine;
-using System;
 
 public class SkyboundTimer : NetworkBehaviour
 {
@@ -8,6 +9,7 @@ public class SkyboundTimer : NetworkBehaviour
 
     public static event Action<int> OnTimerEnded;
 
+    [SerializeField] private TextMeshProUGUI timerText;
     [SerializeField] private float timerSeconds = 120f;
     [SerializeField] private float firstFinishTimer = 35f;
 
@@ -29,7 +31,6 @@ public class SkyboundTimer : NetworkBehaviour
         NetworkVariableWritePermission.Server
     );
 
-
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -38,6 +39,18 @@ public class SkyboundTimer : NetworkBehaviour
             return;
         }
         Instance = this;
+        UpdateTimerText(CurrentTimer.Value);
+    }
+
+    public override void OnNetworkSpawn()
+    {
+        CurrentTimer.OnValueChanged += OnCurrentTimerChanged;
+        UpdateTimerText(CurrentTimer.Value);
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        CurrentTimer.OnValueChanged -= OnCurrentTimerChanged;
     }
 
     public override void OnDestroy()
@@ -47,6 +60,18 @@ public class SkyboundTimer : NetworkBehaviour
             Instance = null;
         }
         base.OnDestroy();
+    }
+
+    private void OnCurrentTimerChanged(float previousValue, float newValue)
+    {
+        UpdateTimerText(newValue);
+    }
+
+    private void UpdateTimerText(float seconds)
+    {
+        if (timerText == null) return;
+        int secs = Mathf.FloorToInt(seconds);
+        timerText.SetText(secs.ToString());
     }
 
     private void Update()
@@ -65,7 +90,6 @@ public class SkyboundTimer : NetworkBehaviour
         {
             CurrentTimer.Value = nextTime;
         }
-        Debug.Log(CurrentTimer.Value);
     }
 
     public void StartRaceServer()

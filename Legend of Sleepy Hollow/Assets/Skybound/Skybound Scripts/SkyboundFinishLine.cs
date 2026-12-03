@@ -2,10 +2,11 @@ using System.Collections.Generic;
 using UnityEngine;
 using Unity.Netcode;
 using System.Text;
+using TMPro;
 
 public class SkyboundFinishLine : NetworkBehaviour
 {
-    [SerializeField] private SkyboundTimer timer;
+    [SerializeField] private TextMeshProUGUI rankingsText;
     private List<ulong> finishedPlayerIds = new List<ulong>();
     private List<ulong> dnfPlayerIds = new List<ulong>();
     private HashSet<ulong> processedPlayers = new HashSet<ulong>();
@@ -28,15 +29,24 @@ public class SkyboundFinishLine : NetworkBehaviour
         }
     }
 
-
     public void StartRaceServer()
     {
         if (!IsServer) return;
         finishedPlayerIds.Clear();
         dnfPlayerIds.Clear();
         processedPlayers.Clear();
+        HideFinishUiClientRpc();
 
         Debug.Log("Server: Race has officially started!");
+    }
+
+    [Rpc(SendTo.Everyone)]
+    private void HideFinishUiClientRpc()
+    {
+        if (rankingsText != null && rankingsText.transform.parent != null)
+        {
+            rankingsText.transform.parent.gameObject.SetActive(false);
+        }
     }
 
     private void OnTriggerEnter(Collider other)
@@ -51,7 +61,6 @@ public class SkyboundFinishLine : NetworkBehaviour
             ulong clientId = player.OwnerClientId;
 
             if (!processedPlayers.Contains(clientId))
-            if (!processedPlayers.Contains(clientId) )
             {
                 processedPlayers.Add(clientId);
                 finishedPlayerIds.Add(clientId);
@@ -66,6 +75,7 @@ public class SkyboundFinishLine : NetworkBehaviour
 
                 if (NetworkManager.Singleton != null && finishedPlayerIds.Count >= NetworkManager.Singleton.ConnectedClientsIds.Count)
                 {
+                    SkyboundTimer timer = SkyboundTimer.Instance;
                     timer.StopTimer();
                 }
             }
@@ -92,8 +102,6 @@ public class SkyboundFinishLine : NetworkBehaviour
         ulong[] dnfArray = dnfPlayerIds.ToArray();
 
         StringBuilder sb = new StringBuilder();
-        sb.AppendLine("Finish:");
-
         if (finishedArray.Length == 0)
         {
             sb.AppendLine("None");
@@ -119,6 +127,21 @@ public class SkyboundFinishLine : NetworkBehaviour
             }
         }
 
-        Debug.Log(sb.ToString());
+        string finalText = sb.ToString();
+        ShowFinishUiClientRpc(finalText);
+        Debug.Log(finalText);
+    }
+
+    [Rpc(SendTo.Everyone)]
+    private void ShowFinishUiClientRpc(string text)
+    {
+        if (rankingsText != null)
+        {
+            if (rankingsText.transform.parent != null)
+            {
+                rankingsText.transform.parent.gameObject.SetActive(true);
+            }
+            rankingsText.SetText(text);
+        }
     }
 }
