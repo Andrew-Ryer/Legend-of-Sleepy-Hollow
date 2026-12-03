@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Components;
 using UnityEngine;
@@ -22,8 +21,6 @@ public class PlayerRoster : NetworkBehaviour
 
     // Host IS client id 0, so empty seats need their own marker.
     public const ulong UnclaimedClientId = ulong.MaxValue;
-    public const byte UnclaimedColorIndex = byte.MaxValue;
-    const int MaxTeamColors = 64;
 
     public static EventHandler<PlayerRosterUpdatedArgs> PlayerRosterUpdated;
 
@@ -43,10 +40,9 @@ public class PlayerRoster : NetworkBehaviour
     [Header("Rows seeded the first time the host starts (editable in the inspector)")]
     [SerializeField] List<DefaultPlayerRow> _defaultRoster = new();
 
-    [Header("Unique player colors per team (up to 64 each)")]
-    [SerializeField] Color[] _mortalColors = Array.Empty<Color>();
-    [SerializeField] Color[] _ghostColors = Array.Empty<Color>();
-    bool UsesTeamColors => (_mortalColors?.Length ?? 0) > 0 || (_ghostColors?.Length ?? 0) > 0;
+    [Header("Where players land after a trip back to the overworld")]
+    [SerializeField] float _landingRadius = 3f;
+    [SerializeField] float _landingHeight = 1.05f;
 
     public const string OverworldScene = "OverworldJ";
 
@@ -55,21 +51,6 @@ public class PlayerRoster : NetworkBehaviour
 
     // Only one trip at a time. Reset every time this object spawns.
     bool _tripUnderway;
-    string _activeCabinScene;
-    bool _hasLanded;
-    GameTeam _landedTeam;
-    readonly NetworkList<FixedString64Bytes> _completedCabins = new();
-    public static event Action CabinProgressChanged;
-
-    public bool HasCompletedCabin(string sceneName)
-    {
-        for (int i = 0; i < _completedCabins.Count; i++)
-            if (_completedCabins[i].Equals(sceneName)) return true;
-        return false;
-    }
-
-    void HandleCabinProgressChanged(NetworkListEvent<FixedString64Bytes> change) =>
-        CabinProgressChanged?.Invoke();
 
     // Fires on every machine when the session's scene trip is over, including a
     // trip where somebody took too long.
@@ -81,11 +62,7 @@ public class PlayerRoster : NetworkBehaviour
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetTravelEvents()
-    {
-        SceneArrived = null;
-        CabinProgressChanged = null;
-    }
+    static void ResetTravelEvents() => SceneArrived = null;
 
     [Serializable]
     class RosterRows : INetworkSerializable, IEquatable<RosterRows>
@@ -123,81 +100,6 @@ public class PlayerRoster : NetworkBehaviour
 
     // Snapshot for UI and minigame code.
     public PlayerRosterEntry[] Snapshot() => _roster.Value.Rows.ToArray();
-    internal string[] CompletedScenes()
-    {
-        var scenes = new string[_completedCabins.Count];
-        for (int i = 0; i < scenes.Length; i++) scenes[i] = _completedCabins[i].ToString();
-        return scenes;
-    }
-
-    internal void RestoreSession(PlayerRosterEntry[] players, string[] completed)
-    {
-        var restored = new RosterRows();
-        foreach (PlayerRosterEntry player in players)
-        {
-            PlayerRosterEntry entry = player;
-            entry.ClientId = UnclaimedClientId;
-            restored.Rows.Add(entry);
-        }
-        _roster.Value = restored;
-        foreach (string scene in completed) _completedCabins.Add(new FixedString64Bytes(scene));
-    }
-
-
-    public Color GetPlayerColor(GameTeam team, byte colorIndex)
-    {
-        Color[] colors = ColorsFor(team);
-        if (colors == null) throw new ArgumentOutOfRangeException(nameof(team));
-        if (colorIndex >= Math.Min(colors.Length, MaxTeamColors))
-            throw new ArgumentOutOfRangeException(nameof(colorIndex));
-        return colors[colorIndex];
-    }
-
-    Color[] ColorsFor(GameTeam team) => team switch
-    {
-        GameTeam.Mortal => _mortalColors ?? Array.Empty<Color>(),
-        GameTeam.Ghost => _ghostColors ?? Array.Empty<Color>(),
-        _ => null,
-    };
-
-    internal bool HasInitialPlayerColor()
-    {
-        foreach (DefaultPlayerRow seat in _defaultRoster)
-        {
-            Color[] colors = ColorsFor(seat.team);
-            if (colors != null && colors.Length > 0) return true;
-        }
-        return _mortalColors != null && _mortalColors.Length > 0;
-    }
-
-    // The server's current rows are the only lease table, including approvals
-    // that have claimed a seat but have not finished connecting yet.
-    bool TryFindAvailableColor(GameTeam team, out byte colorIndex, byte preferred = UnclaimedColorIndex)
-    {
-        colorIndex = UnclaimedColorIndex;
-        Color[] colors = ColorsFor(team);
-        if (colors == null) return false;
-
-        int capacity = Math.Min(colors.Length, MaxTeamColors);
-        ulong occupied = 0;
-        foreach (PlayerRosterEntry entry in _roster.Value.Rows)
-            if (entry.ClientId != UnclaimedClientId && entry.Team == team && entry.ColorIndex < capacity)
-                occupied |= 1UL << entry.ColorIndex;
-        if (preferred < capacity && (occupied & (1UL << preferred)) == 0)
-        {
-            colorIndex = preferred;
-            return true;
-        }
-
-
-        for (byte index = 0; index < capacity; index++)
-        {
-            if ((occupied & (1UL << index)) != 0) continue;
-            colorIndex = index;
-            return true;
-        }
-        return false;
-    }
 
     public int LocalPlayerId => FindByClientId(NetworkManager!.LocalClientId)?.PlayerId ?? -1;
 
@@ -217,9 +119,7 @@ public class PlayerRoster : NetworkBehaviour
         Local = this;
         DontDestroyOnLoad(gameObject);
         _roster.OnValueChanged += HandleRosterChanged;
-        _completedCabins.OnListChanged += HandleCabinProgressChanged;
         _tripUnderway = false;
-        _hasLanded = false;
 
         // Connections keep being claimed and released even while the session is
         // sitting in a minigame scene, because this object is the one that stays.
@@ -230,21 +130,11 @@ public class PlayerRoster : NetworkBehaviour
 
         if (IsServer)
         {
-            OverworldSessionHandoff.Local?.RestoreRoster(this);
             SeedDefaults();
-            if (!EnsureEntry(NetworkManager!.LocalClientId))
-            {
-                Debug.LogError("PlayerRoster: the host cannot acquire a team color.");
-                NetworkManager.Shutdown();
-                return;
-            }
-            foreach (ulong clientId in NetworkManager.ConnectedClientsIds)
-                if (clientId != NetworkManager.LocalClientId && !EnsureEntry(clientId))
-                    NetworkManager.DisconnectClient(clientId, "No player color is available.");
+            EnsureEntry(NetworkManager!.LocalClientId);
         }
 
         RaiseRosterChanged();
-        CabinProgressChanged?.Invoke();
     }
 
     void HandleConnectionEvent(NetworkManager networkManager, ConnectionEventData eventData)
@@ -254,8 +144,7 @@ public class PlayerRoster : NetworkBehaviour
         switch (eventData.EventType)
         {
             case ConnectionEvent.ClientConnected:
-                if (!EnsureEntry(eventData.ClientId))
-                    NetworkManager.DisconnectClient(eventData.ClientId, "No player color is available.");
+                EnsureEntry(eventData.ClientId);
                 break;
             case ConnectionEvent.ClientDisconnected:
                 ServerReleaseEntry(eventData.ClientId);
@@ -266,21 +155,18 @@ public class PlayerRoster : NetworkBehaviour
     public override void OnNetworkDespawn()
     {
         _roster.OnValueChanged -= HandleRosterChanged;
-        _completedCabins.OnListChanged -= HandleCabinProgressChanged;
         NetworkManager.OnConnectionEvent -= HandleConnectionEvent;
         NetworkManager.SceneManager.OnLoadEventCompleted -= HandleSceneTripFinished;
         NetworkManager.SceneManager.OnLoadComplete -= HandleLocalArrival;
         NetworkManager.SceneManager.OnSynchronizeComplete -= HandleLocalSync;
         _tripUnderway = false;
         if (Local == this) Local = null;
-        CabinProgressChanged?.Invoke();
         base.OnNetworkDespawn();
     }
 
     // Every server-side change mutates a copy and commits it once.
     void Commit(Action<List<PlayerRosterEntry>> change)
     {
-        if (!IsServer) return;
         RosterRows rows = new();
         rows.Rows.AddRange(_roster.Value.Rows);
         change(rows.Rows);
@@ -302,7 +188,6 @@ public class PlayerRoster : NetworkBehaviour
                     PlayerId = i,
                     Username = seat.username,
                     Team = seat.team,
-                    ColorIndex = UnclaimedColorIndex,
                     Points = seat.points,
                 });
             }
@@ -310,11 +195,14 @@ public class PlayerRoster : NetworkBehaviour
     }
 
     // Connection plumbing: only the server may change seats.
-    public bool ServerEnsureEntry(ulong clientId) => IsServer && EnsureEntry(clientId);
+    public void ServerEnsureEntry(ulong clientId)
+    {
+        if (IsServer) EnsureEntry(clientId);
+    }
 
     void ServerReleaseEntry(ulong clientId)
     {
-        if (!IsServer || clientId == UnclaimedClientId) return;
+        if (!IsServer) return;
 
         Commit(rows =>
         {
@@ -322,66 +210,37 @@ public class PlayerRoster : NetworkBehaviour
             if (index < 0) return;
             PlayerRosterEntry entry = rows[index];
             entry.ClientId = UnclaimedClientId; // points and id stay; seat opens up for a reconnect
-            entry.ColorIndex = UnclaimedColorIndex;
             rows[index] = entry;
         });
     }
 
-    bool EnsureEntry(ulong clientId)
+    void EnsureEntry(ulong clientId)
     {
-        if (!IsServer || clientId == UnclaimedClientId) return false;
-        if (FindByClientId(clientId).HasValue) return true;
-
-        int preferredId = -1;
-        OverworldSessionHandoff handoff = OverworldSessionHandoff.Local;
-        if (handoff != null) handoff.TryGetPlayerId(clientId, out preferredId);
-        List<PlayerRosterEntry> current = _roster.Value.Rows;
-        byte preferredMortal = UnclaimedColorIndex;
-        byte preferredGhost = UnclaimedColorIndex;
-        foreach (PlayerRosterEntry entry in current)
-        {
-            if (entry.PlayerId != preferredId) continue;
-            if (entry.Team == GameTeam.Mortal) preferredMortal = entry.ColorIndex;
-            else preferredGhost = entry.ColorIndex;
-        }
-        byte mortalColor = UnclaimedColorIndex;
-        byte ghostColor = UnclaimedColorIndex;
-        bool mortalAvailable = !UsesTeamColors || TryFindAvailableColor(GameTeam.Mortal, out mortalColor, preferredMortal);
-        bool ghostAvailable = !UsesTeamColors || TryFindAvailableColor(GameTeam.Ghost, out ghostColor, preferredGhost);
-        int seat = -1;
-        for (int i = 0; i < current.Count; i++)
-        {
-            PlayerRosterEntry candidate = current[i];
-            if (candidate.ClientId != UnclaimedClientId || preferredId >= 0 && candidate.PlayerId != preferredId) continue;
-            if (!(candidate.Team == GameTeam.Mortal && mortalAvailable) &&
-                !(candidate.Team == GameTeam.Ghost && ghostAvailable)) continue;
-            seat = i;
-            break;
-        }
-
-        if (seat < 0 && (preferredId >= 0 || !mortalAvailable)) return false;
-        int claimedSeat = seat;
-        int playerId = claimedSeat >= 0 ? current[claimedSeat].PlayerId : current.Count;
         Commit(rows =>
         {
-            PlayerRosterEntry entry = claimedSeat >= 0 ? rows[claimedSeat] : new PlayerRosterEntry
+            if (rows.Exists(e => e.ClientId == clientId)) return;
+
+            // Prefer a seeded seat nobody claimed: it keeps its team, name and points.
+            int seat = rows.FindIndex(e => e.ClientId == UnclaimedClientId);
+            if (seat >= 0)
             {
-                PlayerId = playerId,
+                PlayerRosterEntry entry = rows[seat];
+                entry.ClientId = clientId;
+                rows[seat] = entry;
+                return;
+            }
+
+            rows.Add(new PlayerRosterEntry
+            {
+                ClientId = clientId,
+                PlayerId = rows.Count,
                 Username = $"Player {clientId}",
-                Team = GameTeam.Mortal,
-            };
-            entry.ClientId = clientId;
-            entry.ColorIndex = entry.Team == GameTeam.Mortal ? mortalColor : ghostColor;
-            if (claimedSeat >= 0) rows[claimedSeat] = entry;
-            else rows.Add(entry);
+            });
         });
-        handoff?.RememberPlayer(clientId, playerId);
-        return true;
     }
 
     public PlayerRosterEntry? FindByClientId(ulong clientId)
     {
-        if (clientId == UnclaimedClientId) return null;
         foreach (PlayerRosterEntry entry in _roster.Value.Rows)
             if (entry.ClientId == clientId) return entry;
         return null;
@@ -464,7 +323,7 @@ public class PlayerRoster : NetworkBehaviour
 
     void ApplyUsername(ulong clientId, string username)
     {
-        if (!IsServer || clientId == UnclaimedClientId || string.IsNullOrWhiteSpace(username)) return;
+        if (string.IsNullOrWhiteSpace(username)) return;
 
         Commit(rows =>
         {
@@ -478,22 +337,18 @@ public class PlayerRoster : NetworkBehaviour
 
     void ApplyTeam(int playerId, GameTeam team)
     {
-        if (!IsServer || ColorsFor(team) == null) return;
-        int index = _roster.Value.Rows.FindIndex(e => e.PlayerId == playerId);
-        if (index < 0) return;
-        PlayerRosterEntry entry = _roster.Value.Rows[index];
-        if (entry.Team == team) return;
-        byte colorIndex = UnclaimedColorIndex;
-        if (entry.ClientId != UnclaimedClientId && UsesTeamColors && !TryFindAvailableColor(team, out colorIndex))
+        Commit(rows =>
         {
-            Debug.LogWarning($"PlayerRoster: {team} has no available player color; team unchanged.");
-            return;
-        }
-
-        entry.Team = team;
-        entry.ColorIndex = colorIndex;
-        Commit(rows => rows[index] = entry);
+            int index = rows.FindIndex(e => e.PlayerId == playerId);
+            if (index < 0) return;
+            PlayerRosterEntry entry = rows[index];
+            entry.Team = team;
+            rows[index] = entry;
+        });
     }
+
+    [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
+    public void EnterCabinRpc(string sceneName) => CabinMinigame.EnterScene(sceneName);
 
     // ------------------------------------------------------------------
     // Minigame-facing API: one call moves the whole session. The connection,
@@ -509,13 +364,6 @@ public class PlayerRoster : NetworkBehaviour
             Debug.LogError("PlayerRoster.GoTo: nobody is connected. Host or join a session first.");
             return;
         }
-        OverworldSessionHandoff handoff = OverworldSessionHandoff.Local;
-        if (handoff != null && handoff.Handles(sceneName))
-        {
-            handoff.Travel(sceneName);
-            return;
-        }
-
 
         PlayerRoster roster = Local;
         if (roster == null || !roster.IsSpawned)
@@ -561,12 +409,6 @@ public class PlayerRoster : NetworkBehaviour
             return;
         }
 
-        if (InOverworld && HasCompletedCabin(sceneName))
-        {
-            Debug.LogWarning($"PlayerRoster.GoTo: '{sceneName}' has already been completed.");
-            return;
-        }
-
         _tripUnderway = true;
 
         // A minigame that paused with Time.timeScale = 0 would stall the trip:
@@ -576,8 +418,6 @@ public class PlayerRoster : NetworkBehaviour
         try
         {
             SceneEventProgressStatus status = NetworkManager.SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
-            if (status == SceneEventProgressStatus.Started && InOverworld)
-                _activeCabinScene = sceneName;
             if (status != SceneEventProgressStatus.Started)
             {
                 _tripUnderway = false;
@@ -602,7 +442,7 @@ public class PlayerRoster : NetworkBehaviour
 
         Time.timeScale = 1f;
 
-        if (sceneName == OverworldScene) LandLocalPlayer();
+        if (sceneName == OverworldScene) LandEveryoneInOverworld();
     }
 
     // A machine that joins a session already sitting in the overworld finishes
@@ -613,7 +453,7 @@ public class PlayerRoster : NetworkBehaviour
 
         Time.timeScale = 1f;
 
-        if (InOverworld) LandLocalPlayer();
+        if (InOverworld) LandEveryoneInOverworld();
     }
 
     // The whole group's trip is over. This is what a minigame waits on to start
@@ -627,13 +467,6 @@ public class PlayerRoster : NetworkBehaviour
             Debug.LogWarning($"PlayerRoster: {clientsTimedOut.Count} player(s) did not confirm they reached '{sceneName}'.");
 
         WarnAboutSceneNetworkManager();
-
-        if (IsServer && sceneName == OverworldScene && !string.IsNullOrEmpty(_activeCabinScene))
-        {
-            if (!HasCompletedCabin(_activeCabinScene))
-                _completedCabins.Add(new FixedString64Bytes(_activeCabinScene));
-            _activeCabinScene = null;
-        }
 
         SceneArrived?.Invoke(this, new SceneArrivedArgs { sceneName = sceneName });
     }
@@ -651,11 +484,12 @@ public class PlayerRoster : NetworkBehaviour
         }
     }
 
-    internal void LandLocalPlayer(NetworkObject mine = null)
+    // Each machine parks its own player on the same ring, worked out from the
+    // shared PlayerId, so every machine agrees on where everybody lands.
+    void LandEveryoneInOverworld()
     {
-        if (!InOverworld || OverworldRealm.Local == null) return;
-        mine ??= NetworkManager!.LocalClient?.PlayerObject;
-        if (mine == null || !mine.IsSpawned || !mine.IsOwner) return;
+        NetworkObject mine = NetworkManager!.LocalClient?.PlayerObject;
+        if (mine == null) return;
 
         PlayerRosterEntry? seat = FindByClientId(NetworkManager.LocalClientId);
         if (!seat.HasValue)
@@ -664,8 +498,8 @@ public class PlayerRoster : NetworkBehaviour
             return;
         }
 
-        int slot = seat.Value.ColorIndex == UnclaimedColorIndex ? seat.Value.PlayerId : seat.Value.ColorIndex;
-        Vector3 landing = OverworldRealm.Local.GetArrival(seat.Value.Team, slot);
+        float angle = seat.Value.PlayerId * 137.5f * Mathf.Deg2Rad;
+        Vector3 landing = new Vector3(Mathf.Sin(angle) * _landingRadius, _landingHeight, Mathf.Cos(angle) * _landingRadius);
         NetworkTransform move = mine.GetComponent<NetworkTransform>();
 
         CharacterController controller = mine.GetComponent<CharacterController>();
@@ -674,20 +508,9 @@ public class PlayerRoster : NetworkBehaviour
         if (move != null) move.Teleport(landing, Quaternion.identity, mine.transform.localScale);
         else mine.transform.SetPositionAndRotation(landing, Quaternion.identity);
         if (controller != null) controller.enabled = wasEnabled;
-        mine.GetComponent<PlayerController>()?.ResetVerticalSpeed();
-        _hasLanded = true;
-        _landedTeam = seat.Value.Team;
     }
 
-    void HandleRosterChanged(RosterRows previous, RosterRows next)
-    {
-        if (InOverworld)
-        {
-            PlayerRosterEntry? mine = FindByClientId(NetworkManager.LocalClientId);
-            if (mine.HasValue && (!_hasLanded || mine.Value.Team != _landedTeam)) LandLocalPlayer();
-        }
-        RaiseRosterChanged();
-    }
+    void HandleRosterChanged(RosterRows previous, RosterRows next) => RaiseRosterChanged();
 
     void RaiseRosterChanged() =>
         PlayerRosterUpdated?.Invoke(this, new PlayerRosterUpdatedArgs { playerCount = _roster.Value.Rows.Count });
