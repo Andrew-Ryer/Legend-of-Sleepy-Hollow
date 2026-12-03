@@ -11,7 +11,11 @@ public class SkyboundGamemanager : NetworkBehaviour
     public NetworkVariable<bool> IsGameStarted = new NetworkVariable<bool>(false);
 
     [SerializeField] private int fallbackExpectedPlayerCount = 3;
+    [SerializeField] private ReturnToOverworld returnToOverworld;
+    [SerializeField] private float returnToOverworldDelay = 5f;
+
     private int expectedPlayerCount = 3;
+    private float returnCountdown = -1f;
     public static event Action OnGameStarted;
 
     private void Awake()
@@ -26,6 +30,7 @@ public class SkyboundGamemanager : NetworkBehaviour
 
         if (IsServer)
         {
+            returnCountdown = -1f;
             RefreshExpectedPlayerCount();
             SkyboundTimer.OnTimerEnded += EndGame;
             PlayerRoster.PlayerRosterUpdated += HandleRosterUpdated;
@@ -44,6 +49,7 @@ public class SkyboundGamemanager : NetworkBehaviour
     {
         if (IsServer)
         {
+            returnCountdown = -1f;
             SkyboundTimer.OnTimerEnded -= EndGame;
             PlayerRoster.PlayerRosterUpdated -= HandleRosterUpdated;
             CancelInvoke(nameof(StartGame));
@@ -56,6 +62,26 @@ public class SkyboundGamemanager : NetworkBehaviour
         }
 
         base.OnNetworkDespawn();
+    }
+
+    private void Update()
+    {
+        if (!IsServer || returnCountdown < 0f) return;
+
+        returnCountdown -= Time.deltaTime;
+        if (returnCountdown <= 0f)
+        {
+            returnCountdown = -1f;
+
+            if (returnToOverworld != null)
+            {
+                returnToOverworld.ReturnToOverworldScene();
+            }
+            else
+            {
+                Debug.LogWarning("ReturnToOverworld reference is missing on SkyboundGamemanager.");
+            }
+        }
     }
 
     public Vector3 GetRandomSpawnPosition()
@@ -72,8 +98,7 @@ public class SkyboundGamemanager : NetworkBehaviour
     {
         if (PlayerRoster.Local != null)
         {
-            int claimedCount = PlayerRoster.Local.Snapshot()
-                .Count(entry => entry.ClientId != PlayerRoster.UnclaimedClientId);
+            int claimedCount = PlayerRoster.Local.Snapshot().Count(entry => entry.ClientId != PlayerRoster.UnclaimedClientId);
 
             if (claimedCount > 0)
             {
@@ -119,7 +144,7 @@ public class SkyboundGamemanager : NetworkBehaviour
         if (connectedCount >= expectedPlayerCount)
         {
             CancelInvoke(nameof(StartGame));
-            Invoke(nameof(StartGame),0f);
+            Invoke(nameof(StartGame), 0f);
         }
     }
 
@@ -158,5 +183,7 @@ public class SkyboundGamemanager : NetworkBehaviour
         {
             Debug.Log("Time Ran Out");
         }
+
+        returnCountdown = returnToOverworldDelay;
     }
 }
