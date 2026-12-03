@@ -163,8 +163,15 @@ public class MazePlayer : MonoBehaviour
         {
             transform.position += moveSpeed * Time.deltaTime * moveDir;
         }
-        isWalking = moveDir != Vector3.zero;
-        float rotateSpeed = 10f;
-        transform.forward = Vector3.Slerp(transform.forward, moveDir, Time.deltaTime * rotateSpeed);
+        isWalking = canMove && moveDir != Vector3.zero;
+        if (isWalking)
+        {
+            float rotateSpeed = 10f;
+            transform.forward = Vector3.Slerp(
+                transform.forward,
+                moveDir.normalized,
+                Time.deltaTime * rotateSpeed
+            );
+        }
     }
 }

@@ -80,7 +80,13 @@ public class MazeSessionHud : MonoBehaviour
 
         ulong winnerClientId = _sessionStateMachine.WinnerClientId;
         if (winnerClientId != ulong.MaxValue)
-            _winnerText.text = $"Player {winnerClientId + 1} Wins!";
+        {
+            PlayerRosterEntry? winner = PlayerRoster.Local?.FindByClientId(winnerClientId);
+            string winnerName = winner.HasValue && !string.IsNullOrWhiteSpace(winner.Value.Username)
+                ? winner.Value.Username
+                : $"Player {winnerClientId + 1}";
+            _winnerText.text = $"{winnerName} Wins!";
+        }
     }
 
     void HandleHostClicked() => Request(SessionAction.Host);

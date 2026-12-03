@@ -1,15 +1,18 @@
+using System.Collections;
+using TMPro;
 using UnityEngine;
 
 public class LoaderCallback : MonoBehaviour
 {
-    private bool isFirstUpdate = true;
+    [SerializeField] TMP_Text _loadingText;
 
-    private void Update()
+    IEnumerator Start()
     {
-        if (isFirstUpdate)
+        yield return null;
+        yield return Loader.LoaderCallback(progress =>
         {
-            isFirstUpdate = false;
-            Loader.LoaderCallback();
-        }
+            if (_loadingText != null)
+                _loadingText.text = $"LOADING {Loader.TargetSceneName}... {progress:P0}";
+        });
     }
 }
