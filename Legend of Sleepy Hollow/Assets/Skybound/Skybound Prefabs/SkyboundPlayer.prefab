@@ -121,8 +121,6 @@ GameObject:
   - component: {fileID: 3604875747153429624}
   - component: {fileID: 7709681310784146846}
   - component: {fileID: 9148878294363828343}
-  - component: {fileID: 6908781227459310821}
-  - component: {fileID: 7528167476788483904}
   m_Layer: 0
   m_Name: FreeLook Camera
   m_TagString: Untagged
@@ -332,28 +330,6 @@ MonoBehaviour:
         DecelTime: 0
   PlayerIndex: -1
   AutoEnableInputs: 1
---- !u!81 &6908781227459310821
-AudioListener:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6788383635905561459}
-  m_Enabled: 1
---- !u!114 &7528167476788483904
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6788383635905561459}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b086195698be3dc4084d1642f72f587f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerAudioListener
-  ShowTopMostFoldoutHeaderGroup: 1
-  _audioListener: {fileID: 6908781227459310821}
 --- !u!1 &8751049666120353962
 GameObject:
   m_ObjectHideFlags: 0

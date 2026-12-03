@@ -1,6 +1,7 @@
+using System;
+using System.Linq;
 using Unity.Netcode;
 using UnityEngine;
-using System;
 
 public class SkyboundGamemanager : NetworkBehaviour
 {
@@ -9,11 +10,9 @@ public class SkyboundGamemanager : NetworkBehaviour
     [SerializeField] SpawnPoints _spawnPointsHandler;
     public NetworkVariable<bool> IsGameStarted = new NetworkVariable<bool>(false);
 
-    // expected player count passed in from overworld, once connected clients reaches count it will start based on delay
-    [SerializeField] private float startDelaySeconds = 1.5f;
+    [SerializeField] private int fallbackExpectedPlayerCount = 3;
     private int expectedPlayerCount = 3;
     public static event Action OnGameStarted;
-
 
     private void Awake()
     {
@@ -23,9 +22,13 @@ public class SkyboundGamemanager : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        base.OnNetworkSpawn();
+
         if (IsServer)
         {
+            RefreshExpectedPlayerCount();
             SkyboundTimer.OnTimerEnded += EndGame;
+            PlayerRoster.PlayerRosterUpdated += HandleRosterUpdated;
 
             if (NetworkManager.Singleton != null)
             {
@@ -42,6 +45,7 @@ public class SkyboundGamemanager : NetworkBehaviour
         if (IsServer)
         {
             SkyboundTimer.OnTimerEnded -= EndGame;
+            PlayerRoster.PlayerRosterUpdated -= HandleRosterUpdated;
             CancelInvoke(nameof(StartGame));
 
             if (NetworkManager.Singleton != null)
@@ -50,6 +54,8 @@ public class SkyboundGamemanager : NetworkBehaviour
                 NetworkManager.Singleton.OnClientDisconnectCallback -= HandleClientDisconnected;
             }
         }
+
+        base.OnNetworkDespawn();
     }
 
     public Vector3 GetRandomSpawnPosition()
@@ -62,17 +68,37 @@ public class SkyboundGamemanager : NetworkBehaviour
         return Vector3.up;
     }
 
-    // Function for properly setting the value of expectedPlayerCount
-        // For now set at 2 so game will trigger start when 2 connect, need to somehow get num of palyer count from overworld before load of scene.
-
-    // Function for calling CheckAllPlayersConnected when a client joins
-    private void HandleClientConnected(ulong clientId)
+    private void RefreshExpectedPlayerCount()
     {
-        if (!IsServer) return;
+        if (PlayerRoster.Local != null)
+        {
+            int claimedCount = PlayerRoster.Local.Snapshot()
+                .Count(entry => entry.ClientId != PlayerRoster.UnclaimedClientId);
+
+            if (claimedCount > 0)
+            {
+                expectedPlayerCount = claimedCount;
+                return;
+            }
+        }
+
+        expectedPlayerCount = Mathf.Max(1, fallbackExpectedPlayerCount);
+    }
+
+    private void HandleRosterUpdated(object sender, PlayerRoster.PlayerRosterUpdatedArgs args)
+    {
+        if (!IsServer || IsGameStarted.Value) return;
+        RefreshExpectedPlayerCount();
         CheckAllPlayersConnected();
     }
 
-    // Incase of leave?
+    private void HandleClientConnected(ulong clientId)
+    {
+        if (!IsServer) return;
+        RefreshExpectedPlayerCount();
+        CheckAllPlayersConnected();
+    }
+
     private void HandleClientDisconnected(ulong clientId)
     {
         if (!IsServer || IsGameStarted.Value) return;
@@ -84,7 +110,6 @@ public class SkyboundGamemanager : NetworkBehaviour
         }
     }
 
-
     private void CheckAllPlayersConnected()
     {
         if (!IsServer || IsGameStarted.Value || expectedPlayerCount <= 0) return;
@@ -94,21 +119,23 @@ public class SkyboundGamemanager : NetworkBehaviour
         if (connectedCount >= expectedPlayerCount)
         {
             CancelInvoke(nameof(StartGame));
-            Invoke(nameof(StartGame), startDelaySeconds);
+            Invoke(nameof(StartGame),0f);
         }
+    }
+
+    public void NotifyGameStarted()
+    {
+        IsGameStarted.Value = true;
+        OnGameStarted?.Invoke();
     }
 
     public void StartGame()
     {
         if (IsServer)
         {
-            IsGameStarted.Value = true;
-            OnGameStarted?.Invoke();
-            Debug.Log("Game Started! Players can now move.");
-
             if (SkyboundTimer.Instance != null)
             {
-                SkyboundTimer.Instance.StartRaceServer();
+                SkyboundTimer.Instance.StartGame();
             }
             else
             {
@@ -131,6 +158,5 @@ public class SkyboundGamemanager : NetworkBehaviour
         {
             Debug.Log("Time Ran Out");
         }
-
     }
 }
