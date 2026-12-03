@@ -8546,7 +8546,7 @@ MonoBehaviour:
     m_AreaError: 15
   m_PreserveMeshAssetOnDestroy: 0
   assetGuid: 
-  m_Mesh: {fileID: 4300000, guid: 652163a9c2900114b982999195cc5972, type: 2}
+  m_Mesh: {fileID: 0}
   m_VersionIndex: 229
   m_IsSelectable: 1
   m_SelectedFaces: 
@@ -8635,7 +8635,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 125363499504198056}
-  m_Mesh: {fileID: 4300000, guid: 652163a9c2900114b982999195cc5972, type: 2}
+  m_Mesh: {fileID: 0}
 --- !u!1 &2692168511914698455
 GameObject:
   m_ObjectHideFlags: 0
@@ -8649,6 +8649,7 @@ GameObject:
   - component: {fileID: 60250551700744301}
   - component: {fileID: 1190973890010065588}
   - component: {fileID: 5970191034534141099}
+  - component: {fileID: 1007395315298359160}
   m_Layer: 0
   m_Name: Road Pole + Barrier
   m_TagString: Untagged
@@ -11768,7 +11769,7 @@ MonoBehaviour:
     m_AreaError: 15
   m_PreserveMeshAssetOnDestroy: 0
   assetGuid: 
-  m_Mesh: {fileID: 4300000, guid: 9ec17a5f2ba2a2649bb8fbd59c11ae55, type: 2}
+  m_Mesh: {fileID: 0}
   m_VersionIndex: 2903
   m_IsSelectable: 1
   m_SelectedFaces: 
@@ -11860,7 +11861,28 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2692168511914698455}
-  m_Mesh: {fileID: 4300000, guid: 9ec17a5f2ba2a2649bb8fbd59c11ae55, type: 2}
+  m_Mesh: {fileID: 0}
+--- !u!65 &1007395315298359160
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2692168511914698455}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2, y: 2.6156433, z: 2}
+  m_Center: {x: 0, y: 1.2078217, z: 0}
 --- !u!1001 &5012540244707485838
 PrefabInstance:
   m_ObjectHideFlags: 0
