@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 1180828548245914060}
   - component: {fileID: 5185640101426353517}
   - component: {fileID: 1966343673978020195}
+  - component: {fileID: 176513625669523669}
   m_Layer: 0
   m_Name: ControlButton
   m_TagString: Untagged
@@ -90,6 +91,29 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &176513625669523669
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5146994973716579935}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c00327dd56404639bf259dd840a4c8b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ArcadeSpringButton
+  buttonRoot: {fileID: 526708490070795451}
+  buttonCap: {fileID: 1180828548245914060}
+  downHeight: -1
+  upHeight: 0
+  downScale: {x: 1, y: 1, z: 1}
+  upScale: {x: 1, y: 1, z: 1}
+  buttonSpring:
+    equilibrium: 0
+    frequencyHz: 5
+    dampingRatio: 0.6
+  nudgeAmount: 5
 --- !u!1 &8164049061540154407
 GameObject:
   m_ObjectHideFlags: 0

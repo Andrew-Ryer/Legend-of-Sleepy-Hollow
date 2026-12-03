@@ -1024,18 +1024,18 @@
                     "initialStateCheck": false
                 },
                 {
-                    "name": "Sneak",
+                    "name": "Flash",
                     "type": "Button",
-                    "id": "b4f1a22e-56df-4b3f-a513-7895805c8481",
+                    "id": "aa1ccbd4-829b-4c32-8bbe-c53edd881edc",
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
                 },
                 {
-                    "name": "Flash",
+                    "name": "Jump",
                     "type": "Button",
-                    "id": "aa1ccbd4-829b-4c32-8bbe-c53edd881edc",
+                    "id": "488e3c18-d7e7-431d-b4c4-574c459aef1d",
                     "expectedControlType": "",
                     "processors": "",
                     "interactions": "",
@@ -1177,23 +1177,23 @@
                 },
                 {
                     "name": "",
-                    "id": "05807dcb-8988-4d30-9a56-276de82cd4b4",
-                    "path": "<Keyboard>/ctrl",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Sneak",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
                     "id": "7dfa31bb-d7a9-4ed0-a738-f4523941e4fb",
                     "path": "<Keyboard>/space",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
                     "action": "Flash",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "56f5c197-1dbf-40c7-a3c1-11a28777fff5",
+                    "path": "<Mouse>/rightButton",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Jump",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

@@ -33,7 +33,7 @@ public class ArcadeGameManager : NetworkBehaviour
     private int requiredPlayers = 2;
     private int requiredMachines = 6;
 
-    private NetworkVariable<float> gameTimer = new NetworkVariable<float>(45f);
+    private NetworkVariable<float> gameTimer = new NetworkVariable<float>(300f);
 
     private NetworkVariable<bool> gameStarted = new NetworkVariable<bool>(false);
     private NetworkVariable<bool> gameEnded = new NetworkVariable<bool>(false);
