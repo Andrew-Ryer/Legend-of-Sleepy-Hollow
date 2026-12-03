@@ -2,6 +2,7 @@
 using System.Linq;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.AdaptivePerformance;
 using UnityEngine.InputSystem;
 
 /*
@@ -11,7 +12,8 @@ using UnityEngine.InputSystem;
 
 public class KitchenMovement : NetworkBehaviour
 {
-    [SerializeField] WaterGun_KF waterGun;
+    [SerializeField] WaterGun_KF waterMortalGun;
+    [SerializeField] WaterGun_KF waterGhostGun;
     [SerializeField] private GameObject cinemachineCamera;
     [SerializeField] private Transform cameraTransform;
     [SerializeField] private Animator animator;
@@ -23,6 +25,10 @@ public class KitchenMovement : NetworkBehaviour
     [SerializeField] private GameObject mortalPrefab;
     [SerializeField] private GameObject ghostPrefab;
     [SerializeField] private Transform shoulder;
+    // [SerializeField] AudioClip[] footstepSounds;
+    [SerializeField] AudioSource footstepsAudioSource;
+    [SerializeField] float pitchVariation = 0.2f;
+
     public float speed = 5f;
     public ulong OwnerClientId => NetworkObject.OwnerClientId;
 
@@ -41,8 +47,6 @@ public class KitchenMovement : NetworkBehaviour
         mortalRb = mortalPrefab.GetComponent<Rigidbody>();
         ghostRb = ghostPrefab.GetComponent<Rigidbody>();
     }
-
-
     private void OnEnable()
     {
         PlayerRoster.SceneArrived += OnSceneArrived;
@@ -87,6 +91,7 @@ public class KitchenMovement : NetworkBehaviour
         Debug.Log($"Team: {player.Team}");
         Debug.Log($"Color: {player.ColorIndex}");
     }
+
     public override void OnNetworkSpawn()
     {
         name = $"Server Movement Player {OwnerClientId}";
@@ -98,6 +103,7 @@ public class KitchenMovement : NetworkBehaviour
 
         if (cinemachineCamera != null)
             cinemachineCamera.SetActive(IsOwner);
+
         /*
         Debug.Log(
             $"[ServerMovement] {name} spawned | ownerClientId={OwnerClientId} | " +
@@ -223,7 +229,6 @@ public class KitchenMovement : NetworkBehaviour
             ghostAnimator.SetBool("IsMoving", isMoving);
         }
 
-
         if (!isMoving)
         {
             StopFootstepsAudio();
@@ -244,6 +249,12 @@ public class KitchenMovement : NetworkBehaviour
 
         if (ghostPrefab.activeSelf && ghostRb != null)
             ghostRb.MovePosition(ghostRb.position + movement);
+
+        if (!isAudioPlaying)
+        {
+            PlayFootstepsAudio();
+            isAudioPlaying = true;
+        }
     }
 
     void ApplyOwnerColor()
@@ -252,8 +263,6 @@ public class KitchenMovement : NetworkBehaviour
 
         playerRenderer.material.color = Color.HSVToRGB((OwnerClientId * 0.17f) % 1f, 0.75f, 1f);
     }
-
-
 
     static Vector3 GetLanePosition(ulong ownerClientId)
     {
@@ -267,6 +276,7 @@ public class KitchenMovement : NetworkBehaviour
         position.y = GetLanePosition(OwnerClientId).y;
         transform.position = position;
     }
+    void ApplyPlayerPrefab() //Checks for mortal team or ghost teamn
 
     //Alyssa contribution
     void HandleShoot()
@@ -291,35 +301,49 @@ public class KitchenMovement : NetworkBehaviour
     {
         if (PlayerRoster.Local == null)
             return;
-
         var entry = PlayerRoster.Local.FindByClientId(OwnerClientId);
-
         if (!entry.HasValue)
             return;
-
         var player = entry.Value;
-
         bool isGhost = player.Team == GameTeam.Ghost;
-
         if (mortalPrefab != null)
             mortalPrefab.SetActive(!isGhost);
-
         if (ghostPrefab != null)
             ghostPrefab.SetActive(isGhost);
     }
 
-    void UpdateCameraTarget()
+    void UpdateCameraTarget() // if this isn't here, ghost team won't be able to utilize camera
     {
-        Transform activeModel = null;
-
+        Transform activeModel = null; 
         if (ghostPrefab != null && ghostPrefab.activeSelf)
             activeModel = ghostPrefab.transform;
         else if (mortalPrefab != null && mortalPrefab.activeSelf)
             activeModel = mortalPrefab.transform;
-
         if (activeModel != null && shoulder != null)
         {
             shoulder.position = activeModel.position;
         }
+    }
+
+    //Alyssa contribution
+    void HandleShoot()
+    {
+        WaterGun_KF activeGun = ghostPrefab.activeSelf ? waterGhostGun : waterMortalGun;
+        if(Keyboard.current.eKey.isPressed) 
+            activeGun.Shoot();
+        else 
+            activeGun.StopShoot();
+    }
+
+    void PlayFootstepsAudio()
+    {
+        footstepsAudioSource.pitch = Random.Range(1 - pitchVariation, 1 + pitchVariation);
+        footstepsAudioSource.Play();
+    }
+
+    void StopFootstepsAudio()
+    {
+        isAudioPlaying = false;
+        footstepsAudioSource.Stop();
     }
 }
