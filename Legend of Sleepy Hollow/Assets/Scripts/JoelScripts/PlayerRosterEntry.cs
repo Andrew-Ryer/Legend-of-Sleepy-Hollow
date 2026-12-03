@@ -7,7 +7,6 @@ public struct PlayerRosterEntry : INetworkSerializable
     public ulong ClientId;
     public int PlayerId;
     public GameTeam Team;
-    public byte ColorIndex;
     public int Points;
     public string Username;
 
@@ -16,7 +15,6 @@ public struct PlayerRosterEntry : INetworkSerializable
         serializer.SerializeValue(ref ClientId);
         serializer.SerializeValue(ref PlayerId);
         serializer.SerializeValue(ref Team);
-        serializer.SerializeValue(ref ColorIndex);
         serializer.SerializeValue(ref Points);
         serializer.SerializeValue(ref Username);
     }

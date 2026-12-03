@@ -1,7 +1,6 @@
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.EventSystems;
 
 public class PlayerController : NetworkBehaviour
 {
@@ -14,33 +13,23 @@ public class PlayerController : NetworkBehaviour
     public override void OnNetworkSpawn()
     {
         _characterController.enabled = IsOwner;
-        if (IsOwner)
-        {
-            _moveAction.action.Enable();
-            PlayerRoster.Local?.LandLocalPlayer(NetworkObject);
-        }
+        if (IsOwner) _moveAction.action.Enable();
     }
-
-    internal void ResetVerticalSpeed() => _verticalSpeed = 0f;
 
     void Update()
     {
         if (!IsSpawned || !IsOwner) return;
 
-        // Minigames retain control of the persistent network avatar.
+        // Outside the overworld this avatar belongs to whatever minigame is
+        // running. It stays out of the way and keeps no fall speed from the trip.
         if (!PlayerRoster.InOverworld)
         {
             _verticalSpeed = -2f;
             return;
         }
 
-        GameObject selection = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-        TMPro.TMP_InputField field = selection != null ? selection.GetComponentInParent<TMPro.TMP_InputField>() : null;
-        bool typing = field != null && field.isFocused;
-        Vector2 input = typing ? Vector2.zero : _moveAction.action.ReadValue<Vector2>();
+        Vector2 input = _moveAction.action.ReadValue<Vector2>();
         Vector3 motion = Vector3.ClampMagnitude(new Vector3(input.x, 0f, input.y), 1f) * _movementSpeed;
-        if (motion.sqrMagnitude > 0f)
-            transform.rotation = Quaternion.LookRotation(motion);
 
         if (_characterController.isGrounded && _verticalSpeed < 0f) _verticalSpeed = -2f;
         _verticalSpeed += Physics.gravity.y * Time.deltaTime;

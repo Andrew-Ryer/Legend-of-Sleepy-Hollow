@@ -147,7 +147,7 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
         }
         Bind(owner);
         SessionHud hud = FindFirstObjectByType<SessionHud>();
-        if (scene.name != PlayerRoster.OverworldScene && (hud == null || !hud.HasReturnButton))
+        if (scene.name != PlayerRoster.OverworldScene && (hud == null || !SessionHud.HasReturnButton))
         {
             GameObject controls = Instantiate(_hudPrefab);
             controls.GetComponentInChildren<EventSystem>(true).gameObject.SetActive(EventSystem.current == null);
@@ -279,6 +279,7 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
     void BeginTravel(string scene)
     {
         if (scene == SceneManager.GetActiveScene().name || IsTravelling) return;
+        if (!Loader.CanLoad(scene)) return;
         if (PlayerRoster.InOverworld && PlayerRoster.Local != null && PlayerRoster.Local.HasCompletedCabin(scene)) return;
         _players = PlayerRoster.Local != null ? PlayerRoster.Local.Snapshot() : _players;
         if (PlayerRoster.Local != null) _completed = PlayerRoster.Local.CompletedScenes();
@@ -349,7 +350,7 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
         Destroy(old.gameObject);
         // Complete transport disposal and deferred destruction before native scene Awake runs.
         yield return null;
-        yield return SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single);
+        Loader.Load(scene);
     }
 
     IEnumerator StartDestination(string scene)

@@ -7,7 +7,6 @@ public class SessionManager : MonoBehaviour
 {
     [SerializeField] NetworkManager _networkManager;
     [SerializeField] UnityTransport _transport;
-    [SerializeField] PlayerRoster _rosterPrefab;
 
     public static SessionManager Local { get; private set; }
 
@@ -78,11 +77,6 @@ public class SessionManager : MonoBehaviour
     public void StartHost()
     {
         if (_networkManager.IsListening || State.connecting) return;
-        if (PlayerRoster.InOverworld && (_rosterPrefab == null || !_rosterPrefab.HasInitialPlayerColor()))
-        {
-            SetState("Cannot host: configure the GameSession prefab and its player color palettes.");
-            return;
-        }
         _transport.SetConnectionData("127.0.0.1", _transport.ConnectionData.Port, "0.0.0.0");
         SetState("Starting host...", false, true);
         try
@@ -118,37 +112,16 @@ public class SessionManager : MonoBehaviour
     void ApproveConnection(NetworkManager.ConnectionApprovalRequest request,
         NetworkManager.ConnectionApprovalResponse response)
     {
-        OverworldSessionHandoff.Local?.RegisterConnection(request);
-        PlayerRoster roster = PlayerRoster.Local;
-        // NGO approves its own host before GameSessionManager creates the roster.
-        // Preflight its palette; the synchronous host-connected event claims it.
-        bool hostStarting = request.ClientNetworkId == NetworkManager.ServerClientId && _networkManager.IsHost;
-        bool approved = roster != null
-            ? roster.ServerEnsureEntry(request.ClientNetworkId)
-            : !PlayerRoster.InOverworld || hostStarting && _rosterPrefab != null && _rosterPrefab.HasInitialPlayerColor();
-        response.Approved = approved;
-        response.CreatePlayerObject = approved;
-        response.Pending = false;
-        if (!approved)
-        {
-            response.Reason = "No player color is available.";
-            return;
-        }
-
-        if (PlayerRoster.InOverworld && OverworldRealm.Local != null)
-        {
-            PlayerRosterEntry? entry = roster != null ? roster.FindByClientId(request.ClientNetworkId) : null;
-            int slot = entry.HasValue
-                ? entry.Value.ColorIndex == PlayerRoster.UnclaimedColorIndex ? entry.Value.PlayerId : entry.Value.ColorIndex
-                : 0;
-            response.Position = OverworldRealm.Local.GetArrival(entry?.Team ?? GameTeam.Mortal, slot);
-        }
-        else
-        {
-            float angle = request.ClientNetworkId * 137.5f * Mathf.Deg2Rad;
-            response.Position = new Vector3(Mathf.Sin(angle) * 2f, 1.05f, Mathf.Cos(angle) * 2f);
-        }
+        float angle = request.ClientNetworkId * 137.5f * Mathf.Deg2Rad;
+        response.Approved = true;
+        response.CreatePlayerObject = true;
+        response.Position = new Vector3(Mathf.Sin(angle) * 2f, 1.05f, Mathf.Cos(angle) * 2f);
         response.Rotation = Quaternion.identity;
+        response.Pending = false;
+
+        // Claim the seat on the server before this client starts syncing, so the
+        // row is already in its first roster copy.
+        PlayerRoster.Local?.ServerEnsureEntry(request.ClientNetworkId);
     }
 
     void HandleClientConnected(ulong clientId)
