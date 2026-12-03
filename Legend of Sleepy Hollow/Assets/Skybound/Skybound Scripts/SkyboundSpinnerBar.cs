@@ -8,6 +8,9 @@ public class SkyboundSpinnerBar : NetworkBehaviour
     [SerializeField] float bounceForce = 10f;
     [SerializeField] float verticalMultiplier = 0.25f;
     [SerializeField] float horizontalMultiplier = 5f;
+    [Header("Spinner Sounds")]
+    [SerializeField] private AudioClip spinnerSound;
+    [SerializeField] private AudioClip rareSound;
 
     void FixedUpdate()
     {
@@ -26,6 +29,13 @@ public class SkyboundSpinnerBar : NetworkBehaviour
             Vector3 pushDir = (other.transform.position - transform.position);
             pushDir.y = 0f;
             pushDir.Normalize();
+            int random = Random.Range(1, 51);
+            if(random == 1 && rareSound != null)
+            {
+                SkyboundSoundManager.instance.PlaySoundClip(rareSound, transform, 80f, 0f);
+                SkyboundSoundManager.instance.PlaySoundClip(spinnerSound, transform, 80f, 0.1f);
+            }
+            SkyboundSoundManager.instance.PlaySoundClip(spinnerSound, transform, 80f, 0.1f);
             player.Bounce(bounceForce, pushDir, verticalMultiplier, horizontalMultiplier);
         }
     }
