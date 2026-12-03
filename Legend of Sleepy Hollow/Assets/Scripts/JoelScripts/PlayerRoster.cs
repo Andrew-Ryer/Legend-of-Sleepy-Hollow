@@ -514,4 +514,22 @@ public class PlayerRoster : NetworkBehaviour
 
     void RaiseRosterChanged() =>
         PlayerRosterUpdated?.Invoke(this, new PlayerRosterUpdatedArgs { playerCount = _roster.Value.Rows.Count });
+
+    
+    
+    // For building
+    public void RestoreSession(PlayerRosterEntry[] players, string[] completed)
+    {
+        throw new NotImplementedException();
+    }
+
+    public bool HasCompletedCabin(string scene)
+    {
+        throw new NotImplementedException();
+    }
+
+    public string[] CompletedScenes()
+    {
+        throw new NotImplementedException();
+    }
 }

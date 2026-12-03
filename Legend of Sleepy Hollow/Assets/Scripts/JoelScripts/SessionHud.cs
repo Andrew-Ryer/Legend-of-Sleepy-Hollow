@@ -1,4 +1,5 @@
 using System;
+using NUnit.Framework.Constraints;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
@@ -7,6 +8,9 @@ using UnityEngine.UI;
 
 public class SessionHud : MonoBehaviour
 {
+    // For building
+    public const bool HasReturnButton = true;
+    
     [SerializeField] SessionManager _sessionManager;
     [SerializeField] Button _hostButton;
     [SerializeField] Button _clientButton;

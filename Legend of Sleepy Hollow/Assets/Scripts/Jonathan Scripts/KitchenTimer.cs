@@ -13,6 +13,10 @@ public class KitchenTimer : NetworkBehaviour
     public NetworkVariable<int> allScores = new NetworkVariable<int>();
     [SerializeField] public TextMeshProUGUI textMeshProUGUI;
     private int RNG;
+
+    // For building
+    [SerializeField] private bool pointsAwarded;
+
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     public override void OnNetworkSpawn()
     {
