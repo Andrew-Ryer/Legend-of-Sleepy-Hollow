@@ -246,7 +246,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SkyboundSpinnerBar
   spinRight: 0
   spinSpeed: 90
-  bounceForce: 10
+  bounceForce: 7
   verticalMultiplier: 0.25
   horizontalMultiplier: 5
   spinnerSound: {fileID: 8300000, guid: d2e336d46bbfc61499a67336d915d229, type: 3}
