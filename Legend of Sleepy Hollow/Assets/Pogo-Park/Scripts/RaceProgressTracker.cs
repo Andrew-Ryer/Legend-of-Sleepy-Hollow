@@ -7,6 +7,7 @@ using UnityEngine;
 // Script to handle which player is closest to a finishPoint from the startingPoint
 // Updated to work with the leaderboard UI to track player positions
 // Updated to now handle points per player
+// Updated to now properly assign the points
 public class RaceProgressTracker : MonoBehaviour
 {
     [SerializeField] Transform _spawnPoint;
@@ -29,6 +30,7 @@ public class RaceProgressTracker : MonoBehaviour
         public string PlayerName;
         public float Progress;
         public int Points;
+        public int PlayerId; // Stable roster id; unlike ClientId this stays after reconnects
         public bool HasFinished;
         public float FinishTime;
     }
@@ -125,10 +127,12 @@ public class RaceProgressTracker : MonoBehaviour
             return;
 
         ulong clientId = networkObject.OwnerClientId;
+        PlayerRosterEntry? rosterEntry = FindRosterEntry(clientId);
         PlayerProgress finishedPlayer = new PlayerProgress
         {
             ClientId = clientId,
-            PlayerName = $"Player {clientId + 1}",
+            PlayerId = rosterEntry.HasValue ? rosterEntry.Value.PlayerId : -1,
+            PlayerName = rosterEntry.HasValue ? rosterEntry.Value.Username : $"Player {clientId + 1}",
             Progress = 100f,
             HasFinished = true,
             FinishTime = _springTimer.ElapsedTime
@@ -162,10 +166,12 @@ public class RaceProgressTracker : MonoBehaviour
             ulong clientId = networkObject.OwnerClientId;
             float progress = player.HasFinished ? 100f : Mathf.Min(99f, Mathf.InverseLerp(startX, finishX, player.transform.position.x) * 100f);
 
+            PlayerRosterEntry? rosterEntry = FindRosterEntry(clientId);
             _players[clientId] = new PlayerProgress
             {
                 ClientId = clientId,
-                PlayerName = $"Player {clientId + 1}",
+                PlayerId = rosterEntry.HasValue ? rosterEntry.Value.PlayerId : -1,
+                PlayerName = rosterEntry.HasValue ? rosterEntry.Value.Username : $"Player {clientId + 1}",
                 Progress = progress,
                 Points = player.FinalPoints,
                 HasFinished = player.HasFinished,
@@ -233,17 +239,37 @@ public class RaceProgressTracker : MonoBehaviour
 
     void AssignFinalPoints()
     {
+        NetworkManager networkManager = NetworkManager.Singleton;
+        bool isServer = networkManager != null && networkManager.IsServer;
         List<ulong> clientIds = new List<ulong>(_players.Keys);
+
         foreach (ulong clientId in clientIds)
         {
             PlayerProgress player = _players[clientId];
             player.Points = _pointsEventScript != null
                 ? _pointsEventScript.CalculatePoints(player.Progress)
                 : Mathf.Clamp(Mathf.RoundToInt(player.Progress), 0, 100);
+
+            // The server adds the round award to this player's persistent session row
+            // PlayerRoster carries that total across minigame/overworld scene changes
+            if (isServer)
+            {
+                PlayerRoster roster = PlayerRoster.Local;
+                PlayerRosterEntry? rosterEntry = roster != null ? roster.FindByClientId(clientId) : null;
+                if (rosterEntry.HasValue)
+                {
+                    player.PlayerId = rosterEntry.Value.PlayerId;
+                    PlayerRoster.AddPoints(player.PlayerId, player.Points);
+                }
+                else
+                {
+                    Debug.LogWarning($"RaceProgressTracker: client {clientId} is not on PlayerRoster; their points were not added to the session total.", this);
+                }
+            }
+
             _players[clientId] = player;
 
-            NetworkManager networkManager = NetworkManager.Singleton;
-            if (networkManager == null || networkManager.SpawnManager == null)
+            if (networkManager == null || !networkManager.IsServer || networkManager.SpawnManager == null)
                 continue;
 
             foreach (NetworkObject networkObject in networkManager.SpawnManager.SpawnedObjectsList)
@@ -256,6 +282,12 @@ public class RaceProgressTracker : MonoBehaviour
                 break;
             }
         }
+    }
+
+    static PlayerRosterEntry? FindRosterEntry(ulong clientId)
+    {
+        PlayerRoster roster = PlayerRoster.Local;
+        return roster != null ? roster.FindByClientId(clientId) : null;
     }
 
     string BuildLiveLeaderboard()

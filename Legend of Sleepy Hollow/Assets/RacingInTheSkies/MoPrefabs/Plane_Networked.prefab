@@ -604,7 +604,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 1950425921
+  GlobalObjectIdHash: 178842699
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -635,10 +635,16 @@ MonoBehaviour:
   rb: {fileID: 4369100764048930832}
   speed: {x: 10, y: 0, z: 0}
   topSpeed: {x: 100, y: 0, z: 0}
-  altitudeText: {fileID: 2664324016762175017, guid: dffa87bb3daf246f0a67052a4781bff4, type: 3}
-  moveSpeedText: {fileID: 8355134081876574015, guid: b635b0c0fcd824a43a407b1d82abb75f, type: 3}
-  verticalSpeedText: {fileID: 4677648576873359380, guid: 90d58253083574ff8aa94de7d138167a, type: 3}
-  headingText: {fileID: 1245218323853011375, guid: 6dab908fd32ba400290630584048c20e, type: 3}
+  throttleAcceleration: 10
+  brakeAcceleration: 15
+  horizontalAcceleration: 100
+  turnSpeedDegreesPerSecond: 120
+  pitchSpeedDegreesPerSecond: 60
+  maximumPitchDegrees: 45
+  maximumBankDegrees: 35
+  bankResponseDegreesPerSecond: 120
+  verticalAcceleration: 12
+  maximumVerticalSpeed: 12
 --- !u!114 &2802895850930213997
 MonoBehaviour:
   m_ObjectHideFlags: 0
