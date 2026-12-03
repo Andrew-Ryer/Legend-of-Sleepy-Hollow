@@ -1,3 +1,4 @@
+// using System.Diagnostics;
 using System.Linq;
 using Unity.Netcode;
 using UnityEngine;
@@ -14,6 +15,10 @@ public class KitchenMovement : NetworkBehaviour
     [SerializeField] private GameObject cinemachineCamera;
     [SerializeField] private Transform cameraTransform;
     [SerializeField] private Animator animator;
+    // [SerializeField] AudioClip[] footstepSounds;
+    [SerializeField] AudioSource footstepsAudioSource;
+    [SerializeField] float pitchVariation = 0.2f;
+
     [SerializeField] private Animator ghostAnimator;
     [SerializeField] private GameObject mortalPrefab;
     [SerializeField] private GameObject ghostPrefab;
@@ -24,6 +29,7 @@ public class KitchenMovement : NetworkBehaviour
     const float FirstPlayerLaneZ = 0f;
     const float PlayerLaneSpacing = 1.6f;
     bool _loggedFirstAcceptedMove;
+    bool isAudioPlaying;
 
     private Rigidbody mortalRb;
     private Rigidbody ghostRb;
@@ -164,6 +170,7 @@ public class KitchenMovement : NetworkBehaviour
 
         serverMoveDirection = Vector3.ClampMagnitude(direction, 1f);
         hasMovementInput = serverMoveDirection != Vector3.zero;
+        
         /*
         //Debug.Log($"Server received movement: {direction}");
         ulong senderClientId = rpcParams.Receive.SenderClientId;
@@ -219,11 +226,19 @@ public class KitchenMovement : NetworkBehaviour
 
         if (!isMoving)
         {
+            StopFootstepsAudio();
             return;
         }
 
         Vector3 movement = serverMoveDirection * speed * Time.fixedDeltaTime;
 
+        rb.MovePosition(rb.position + movement);
+
+        if (!isAudioPlaying)
+        {
+            PlayFootstepsAudio();
+            isAudioPlaying = true;
+        }
         if (mortalPrefab.activeSelf && mortalRb != null)
             mortalRb.MovePosition(mortalRb.position + movement);
 
@@ -262,6 +277,16 @@ public class KitchenMovement : NetworkBehaviour
             waterGun.StopShoot();
     }
 
+    void PlayFootstepsAudio()
+    {
+        footstepsAudioSource.pitch = Random.Range(1 - pitchVariation, 1 + pitchVariation);
+        footstepsAudioSource.Play();
+    }
+
+    void StopFootstepsAudio()
+    {
+        isAudioPlaying = false;
+        footstepsAudioSource.Stop();
     void ApplyPlayerPrefab()
     {
         if (PlayerRoster.Local == null)
