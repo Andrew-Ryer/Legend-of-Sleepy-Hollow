@@ -82,7 +82,7 @@ public class PlaneControllers : NetworkBehaviour
         bankDegrees = 0f;
         rotationInitialized = true;
     }
-
+    
     void FixedUpdate()
     {
         if (!IsOwner || rb == null)
@@ -124,28 +124,9 @@ public class PlaneControllers : NetworkBehaviour
             turnInput =
                 (keyboard.dKey.isPressed ? 1f : 0f) -
                 (keyboard.aKey.isPressed ? 1f : 0f);
-            
-            if (Keyboard.current.spaceKey.isPressed)
-            {
-                if (rb.linearVelocity.x < topSpeed.x)
-                {
-                    rb.linearVelocity += speed;
-                }
-            }
-         
-            // I am thinking of adding a button
-            // if you press b then the plane slows down
-            // it will gradually slow down until 
-            // you hit your original speed
-            if (Keyboard.current.bKey.isPressed)
-            {
-                if (rb.linearVelocity.x > speed.x)
-                {
-                    rb.linearVelocity -= speed;
-                }
-            }
-            // boostHeld = (keyboard.spaceKey.isPressed ? true : false);
-            // brakeHeld = (keyboard.bKey.isPressed ? true : false);
+
+            boostHeld = keyboard.spaceKey.isPressed;
+            brakeHeld = keyboard.bKey.isPressed;
         }
 
         // D turns right, A turns left
@@ -263,6 +244,7 @@ public class PlaneControllers : NetworkBehaviour
     }
 }
 
+    
 // using System;
 // using TMPro;
 // using Unity.Netcode;
