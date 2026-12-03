@@ -11,7 +11,8 @@ using UnityEngine.InputSystem;
 
 public class KitchenMovement : NetworkBehaviour
 {
-    [SerializeField] WaterGun_KF waterGun;
+    [SerializeField] WaterGun_KF waterMortalGun;
+    [SerializeField] WaterGun_KF waterGhostGun;
     [SerializeField] private GameObject cinemachineCamera;
     [SerializeField] private Transform cameraTransform;
     [SerializeField] private Animator animator;
@@ -170,37 +171,6 @@ public class KitchenMovement : NetworkBehaviour
 
         serverMoveDirection = Vector3.ClampMagnitude(direction, 1f);
         hasMovementInput = serverMoveDirection != Vector3.zero;
-        
-        /*
-        //Debug.Log($"Server received movement: {direction}");
-        ulong senderClientId = rpcParams.Receive.SenderClientId;
-        if (senderClientId != OwnerClientId)
-        {
-            Debug.LogWarning(
-                $"[ServerMovement] Rejected movement request for {name} | " +
-                $"senderClientId={senderClientId} | ownerClientId={OwnerClientId}");
-            return;
-        }
-
-        Vector3 clampedDirection = Vector3.ClampMagnitude(direction, 1f);
-        if (clampedDirection == Vector3.zero) return;
-
-        //Rigidbody rb = GetComponentInChildren<Rigidbody>();
-
-       // if (rb != null)
-        //{
-            rb.MovePosition(rb.position + clampedDirection * speed * Time.deltaTime);
-        //}
-        //MaintainServerLane();
-
-        if (!_loggedFirstAcceptedMove)
-        {
-            _loggedFirstAcceptedMove = true;
-            Debug.Log(
-                $"[ServerMovement] Server accepted first movement for {name} | " +
-                $"ownerClientId={OwnerClientId}");
-        }
-        */
     }
 
     void FixedUpdate() 
@@ -216,6 +186,11 @@ public class KitchenMovement : NetworkBehaviour
         if (animator != null)
         {
             animator.SetBool("IsMoving", isMoving);
+        }
+
+        if (ghostAnimator != null)
+        {
+            ghostAnimator.SetBool("IsMoving", isMoving);
         }
 
         if (!isMoving)
@@ -246,8 +221,6 @@ public class KitchenMovement : NetworkBehaviour
         playerRenderer.material.color = Color.HSVToRGB((OwnerClientId * 0.17f) % 1f, 0.75f, 1f);
     }
 
-
-
     static Vector3 GetLanePosition(ulong ownerClientId)
     {
         float laneZ = FirstPlayerLaneZ - (ownerClientId * PlayerLaneSpacing);
@@ -260,36 +233,28 @@ public class KitchenMovement : NetworkBehaviour
         position.y = GetLanePosition(OwnerClientId).y;
         transform.position = position;
     }
-    void ApplyPlayerPrefab()
+    void ApplyPlayerPrefab() //Checks for mortal team or ghost teamn
     {
         if (PlayerRoster.Local == null)
             return;
-
         var entry = PlayerRoster.Local.FindByClientId(OwnerClientId);
-
         if (!entry.HasValue)
             return;
-
         var player = entry.Value;
-
         bool isGhost = player.Team == GameTeam.Ghost;
-
         if (mortalPrefab != null)
             mortalPrefab.SetActive(!isGhost);
-
         if (ghostPrefab != null)
             ghostPrefab.SetActive(isGhost);
     }
 
-    void UpdateCameraTarget()
+    void UpdateCameraTarget() // if this isn't here, ghost team won't be able to utilize camera
     {
-        Transform activeModel = null;
-
+        Transform activeModel = null; 
         if (ghostPrefab != null && ghostPrefab.activeSelf)
             activeModel = ghostPrefab.transform;
         else if (mortalPrefab != null && mortalPrefab.activeSelf)
             activeModel = mortalPrefab.transform;
-
         if (activeModel != null && shoulder != null)
         {
             shoulder.position = activeModel.position;
@@ -299,10 +264,11 @@ public class KitchenMovement : NetworkBehaviour
     //Alyssa contribution
     void HandleShoot()
     {
+        WaterGun_KF activeGun = ghostPrefab.activeSelf ? waterGhostGun : waterMortalGun;
         if(Keyboard.current.eKey.isPressed) 
-            waterGun.Shoot();
+            activeGun.Shoot();
         else 
-            waterGun.StopShoot();
+            activeGun.StopShoot();
     }
 
     void PlayFootstepsAudio()

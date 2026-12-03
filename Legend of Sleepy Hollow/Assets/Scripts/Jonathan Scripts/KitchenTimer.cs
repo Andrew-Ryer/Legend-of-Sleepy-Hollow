@@ -1,7 +1,8 @@
-using UnityEngine;
-using Unity.Netcode;
-using TMPro;
 using System.Collections.Generic;
+using TMPro;
+using Unity.Netcode;
+using UnityEngine;
+using static UnityEngine.EventSystems.EventTrigger;
 public class KitchenTimer : NetworkBehaviour
 {
     [SerializeField] private float timer = 5f;
@@ -107,9 +108,8 @@ public class KitchenTimer : NetworkBehaviour
     private void winnerClientRpc(ulong winnerId, int highestScore)
     {
         textMeshProUGUI.gameObject.SetActive(true);
-        Debug.Log("Our Winner... Player " + winnerId);
-        Debug.Log("Winning Score: " + highestScore);
-        textMeshProUGUI.text = "Our Winner... Player " + winnerId + ". Their score was: " + highestScore;
+        var entry = PlayerRoster.Local?.FindByClientId(winnerId);
+        textMeshProUGUI.text = "Our Winner... " + entry.Value.Username + ". Their score was: " + highestScore;
         AwardWinnerPoints(winnerId);
     }
 
@@ -117,10 +117,9 @@ public class KitchenTimer : NetworkBehaviour
     private void winnerClientTieBreakerRpc(ulong winnerId, int highestScore)
     {
         textMeshProUGUI.gameObject.SetActive(true);
-        Debug.Log("Our Winner... Player " + winnerId);
-        Debug.Log("Winning Score: " + highestScore);
+        var entry = PlayerRoster.Local?.FindByClientId(winnerId);
         //textMeshProUGUI.text = "Our Winner... Player " + winnerId + ". Their score was: " + highestScore;
-        textMeshProUGUI.text = "TIE BREAKER! \n Through decision...The winner is: Player " + winnerId + ". \n Tiebreaker score was: " + highestScore;
+        textMeshProUGUI.text = "TIE BREAKER! \n Through decision...The winner is: " + entry.Value.Username + ". \n Tiebreaker score was: " + highestScore;
         AwardWinnerPoints(winnerId);
     }
 
@@ -131,8 +130,6 @@ public class KitchenTimer : NetworkBehaviour
         var entry = PlayerRoster.Local?.FindByClientId(winnerClientId);
         if (!entry.HasValue)
         {
-            Debug.LogWarning("Winner not on roster yet. Retrying shortly.");
-
             StartCoroutine(RetryAwardPoints(winnerClientId));
             return;
         }
@@ -147,7 +144,6 @@ public class KitchenTimer : NetworkBehaviour
         var entry = PlayerRoster.Local?.FindByClientId(winnerClientId);
         if (!entry.HasValue)
         {
-            Debug.LogError("Winner still not on roster. Points were not awarded.");
             yield break;
         }
         pointsAwarded = true;

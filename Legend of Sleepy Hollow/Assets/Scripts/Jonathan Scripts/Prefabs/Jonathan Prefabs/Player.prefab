@@ -118,8 +118,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 345438479166819506}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.096003525, y: 0.805997, z: 0.13623662, w: 0.5679717}
-  m_LocalPosition: {x: -4.780073, y: -0.87, z: -1.0842522}
+  m_LocalRotation: {x: -0.08524763, y: -0.72494704, z: -0.09123212, w: 0.6773931}
+  m_LocalPosition: {x: 0.33687758, y: -0.7081535, z: -1.7376299}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -202,7 +202,7 @@ MonoBehaviour:
     SplineCurvature: 0.5
   RecenteringTarget: 2
   HorizontalAxis:
-    Value: 109.65666
+    Value: -93.88435
     Center: 0
     Range: {x: -180, y: 180}
     Wrap: 1
@@ -212,7 +212,7 @@ MonoBehaviour:
       Time: 2
     Restrictions: 0
   VerticalAxis:
-    Value: -10
+    Value: -6.5450215
     Center: 17.5
     Range: {x: -10, y: 45}
     Wrap: 0
@@ -5471,7 +5471,7 @@ AudioSource:
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 0ccc095d3697d174aa144352e027be55, type: 3}
-  m_PlayOnAwake: 1
+  m_PlayOnAwake: 0
   m_Volume: 1
   m_Pitch: 1
   Loop: 0
@@ -5568,7 +5568,7 @@ AudioSource:
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 30f2194277861fc4391876f2b631def7, type: 3}
-  m_PlayOnAwake: 1
+  m_PlayOnAwake: 0
   m_Volume: 1
   m_Pitch: 1
   Loop: 0
@@ -11311,7 +11311,7 @@ AudioSource:
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 30f2194277861fc4391876f2b631def7, type: 3}
-  m_PlayOnAwake: 1
+  m_PlayOnAwake: 0
   m_Volume: 1
   m_Pitch: 1
   Loop: 0
@@ -11738,7 +11738,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TestServerMovementPlayer
   ShowTopMostFoldoutHeaderGroup: 1
-  waterGun: {fileID: 5655738713926365127}
+  waterMortalGun: {fileID: 5655738713926365127}
+  waterGhostGun: {fileID: 4249593359187838589}
   cinemachineCamera: {fileID: 345438479166819506}
   cameraTransform: {fileID: 7266225027724528554}
   animator: {fileID: 3353958014244981811}
