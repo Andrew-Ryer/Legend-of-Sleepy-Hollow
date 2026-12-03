@@ -12,7 +12,7 @@ public class SkyboundGamemanager : NetworkBehaviour
 
     [SerializeField] private int fallbackExpectedPlayerCount = 3;
     [SerializeField] private ReturnToOverworld returnToOverworld;
-    [SerializeField] private float returnToOverworldDelay = 5f;
+    [SerializeField] private float returnToOverworldDelay = 10f;
 
     private int expectedPlayerCount = 3;
     private float returnCountdown = -1f;

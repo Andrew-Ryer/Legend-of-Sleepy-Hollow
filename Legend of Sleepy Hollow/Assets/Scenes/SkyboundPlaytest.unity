@@ -812,11 +812,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4282043512713378352, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0.18
+      value: 0.11000214
       objectReference: {fileID: 0}
     - target: {fileID: 4282043512713378352, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -6.64
+      value: -2.4902802
       objectReference: {fileID: 0}
     - target: {fileID: 4282043512713378352, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: m_LocalPosition.z
@@ -856,11 +856,11 @@ PrefabInstance:
       objectReference: {fileID: 2038504342}
     - target: {fileID: 5096316633360595139, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: m_VersionIndex
-      value: 1694
+      value: 1736
       objectReference: {fileID: 0}
     - target: {fileID: 6946030528332264806, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: spinSpeed
-      value: 150
+      value: 125
       objectReference: {fileID: 0}
     - target: {fileID: 7021997237855067034, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: m_InScenePlaced
@@ -2857,7 +2857,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0ae1efb42a681474f834bc08371fec43, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StarterBouncePad
-  bounceForce: 30
+  bounceForce: 25
   verticalMultiplier: 1.2
   horizontalMultiplier: 2
 --- !u!65 &317498007
@@ -5705,11 +5705,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4282043512713378352, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0.1800003
+      value: 0.11000061
       objectReference: {fileID: 0}
     - target: {fileID: 4282043512713378352, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -6.559723
+      value: -2.4100037
       objectReference: {fileID: 0}
     - target: {fileID: 4282043512713378352, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: m_LocalPosition.z
@@ -5749,11 +5749,11 @@ PrefabInstance:
       objectReference: {fileID: 1713208874}
     - target: {fileID: 5096316633360595139, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: m_VersionIndex
-      value: 1694
+      value: 1736
       objectReference: {fileID: 0}
     - target: {fileID: 6946030528332264806, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: spinSpeed
-      value: 100
+      value: 75
       objectReference: {fileID: 0}
     - target: {fileID: 7021997237855067034, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: m_InScenePlaced
@@ -5872,7 +5872,7 @@ Transform:
   m_GameObject: {fileID: 777049849}
   serializedVersion: 2
   m_LocalRotation: {x: 1.1102232e-17, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 1.079998, y: -16.699997, z: -6.471043}
+  m_LocalPosition: {x: 1, y: -16.699997, z: -6.471043}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -7496,7 +7496,7 @@ Transform:
   m_GameObject: {fileID: 980060640}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
-  m_LocalPosition: {x: 44.29, y: -46.29, z: 0.8}
+  m_LocalPosition: {x: 1, y: -14.72, z: -40.22}
   m_LocalScale: {x: 0.08999999, y: 0.42, z: 8.96}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -8588,7 +8588,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1274664712
 RectTransform:
   m_ObjectHideFlags: 0
@@ -9141,7 +9141,7 @@ Transform:
   m_GameObject: {fileID: 1536428983}
   serializedVersion: 2
   m_LocalRotation: {x: 1.1102232e-17, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 1.079998, y: -16.699997, z: -45.93104}
+  m_LocalPosition: {x: 1, y: -16.699997, z: -45.93104}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -13510,7 +13510,7 @@ PrefabInstance:
       objectReference: {fileID: 1875584186}
     - target: {fileID: 8350538228442585452, guid: 212ee981ed6c3a6479ffbac8b3376a82, type: 3}
       propertyPath: countdownSeconds
-      value: 5
+      value: 10
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -13568,11 +13568,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4282043512713378352, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0.1800003
+      value: 0.11
       objectReference: {fileID: 0}
     - target: {fileID: 4282043512713378352, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -6.4097214
+      value: -2.26
       objectReference: {fileID: 0}
     - target: {fileID: 4282043512713378352, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: m_LocalPosition.z
@@ -13612,11 +13612,11 @@ PrefabInstance:
       objectReference: {fileID: 470296893}
     - target: {fileID: 5096316633360595139, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: m_VersionIndex
-      value: 1697
+      value: 1739
       objectReference: {fileID: 0}
     - target: {fileID: 6946030528332264806, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: spinSpeed
-      value: 200
+      value: 150
       objectReference: {fileID: 0}
     - target: {fileID: 7021997237855067034, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: m_InScenePlaced
