@@ -1,3 +1,4 @@
+// using System.Diagnostics;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -13,12 +14,17 @@ public class KitchenMovement : NetworkBehaviour
     [SerializeField] private GameObject cinemachineCamera;
     [SerializeField] private Transform cameraTransform;
     [SerializeField] private Animator animator;
+    // [SerializeField] AudioClip[] footstepSounds;
+    [SerializeField] AudioSource footstepsAudioSource;
+    [SerializeField] float pitchVariation = 0.2f;
+
     public float speed = 5f;
     public ulong OwnerClientId => NetworkObject.OwnerClientId;
 
     const float FirstPlayerLaneZ = 0f;
     const float PlayerLaneSpacing = 1.6f;
     bool _loggedFirstAcceptedMove;
+    bool isAudioPlaying;
 
     private Rigidbody rb;
 
@@ -101,6 +107,7 @@ public class KitchenMovement : NetworkBehaviour
 
         serverMoveDirection = Vector3.ClampMagnitude(direction, 1f);
         hasMovementInput = serverMoveDirection != Vector3.zero;
+        
         /*
         //Debug.Log($"Server received movement: {direction}");
         ulong senderClientId = rpcParams.Receive.SenderClientId;
@@ -150,12 +157,19 @@ public class KitchenMovement : NetworkBehaviour
 
         if (!isMoving)
         {
+            StopFootstepsAudio();
             return;
         }
 
         Vector3 movement = serverMoveDirection * speed * Time.fixedDeltaTime;
 
         rb.MovePosition(rb.position + movement);
+
+        if (!isAudioPlaying)
+        {
+            PlayFootstepsAudio();
+            isAudioPlaying = true;
+        }
     }
 
     void ApplyOwnerColor()
@@ -187,5 +201,17 @@ public class KitchenMovement : NetworkBehaviour
             waterGun.Shoot();
         else 
             waterGun.StopShoot();
+    }
+
+    void PlayFootstepsAudio()
+    {
+        footstepsAudioSource.pitch = Random.Range(1 - pitchVariation, 1 + pitchVariation);
+        footstepsAudioSource.Play();
+    }
+
+    void StopFootstepsAudio()
+    {
+        isAudioPlaying = false;
+        footstepsAudioSource.Stop();
     }
 }
