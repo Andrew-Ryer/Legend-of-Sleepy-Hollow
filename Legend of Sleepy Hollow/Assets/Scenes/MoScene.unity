@@ -226,7 +226,7 @@ Transform:
   m_GameObject: {fileID: 110012243}
   serializedVersion: 2
   m_LocalRotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 447, y: 0.5, z: 0}
+  m_LocalPosition: {x: 789, y: 0.5, z: 0}
   m_LocalScale: {x: 5, y: 25, z: 5}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -782,6 +782,7 @@ GameObject:
   - component: {fileID: 577498120}
   - component: {fileID: 577498122}
   - component: {fileID: 577498123}
+  - component: {fileID: 577498124}
   m_Layer: 0
   m_Name: CountdownToRace
   m_TagString: Untagged
@@ -845,6 +846,105 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CountdowntoRace
   ShowTopMostFoldoutHeaderGroup: 1
   timeLeft: 5
+  countdown: {fileID: 577498124}
+  goSound: {fileID: 8300000, guid: 3df9a354f97b54541b5351726129d3c9, type: 3}
+--- !u!82 &577498124
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 577498119}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 8300000, guid: 59997a0b05374413e87c0d42af50b6fb, type: 3}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 0.15
+  Loop: 1
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!1 &649690975
 GameObject:
   m_ObjectHideFlags: 0
@@ -1781,7 +1881,7 @@ Transform:
   m_GameObject: {fileID: 1468997372}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: -2.5, z: 8}
   m_LocalScale: {x: 5, y: 5, z: 5}
   m_ConstrainProportionsScale: 1
   m_Children: []
@@ -2067,19 +2167,19 @@ PrefabInstance:
       objectReference: {fileID: 7561061416121706691, guid: 857a2a6bc45d3a849821ad40b5a081a8, type: 3}
     - target: {fileID: 1837325025850315915, guid: 1d1009d0194754d90bd3c6e4af442553, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 102.3
+      value: -1
       objectReference: {fileID: 0}
     - target: {fileID: 1837325025850315915, guid: 1d1009d0194754d90bd3c6e4af442553, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 236.1
+      value: 236
       objectReference: {fileID: 0}
     - target: {fileID: 2253762019953156458, guid: 1d1009d0194754d90bd3c6e4af442553, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 12.6
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 2253762019953156458, guid: 1d1009d0194754d90bd3c6e4af442553, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 340.8
+      value: 341
       objectReference: {fileID: 0}
     - target: {fileID: 2277705163122428052, guid: 1d1009d0194754d90bd3c6e4af442553, type: 3}
       propertyPath: m_LocalPosition.x

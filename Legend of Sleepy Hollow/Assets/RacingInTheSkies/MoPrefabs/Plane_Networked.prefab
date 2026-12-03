@@ -635,10 +635,6 @@ MonoBehaviour:
   rb: {fileID: 4369100764048930832}
   speed: {x: 10, y: 0, z: 0}
   topSpeed: {x: 100, y: 0, z: 0}
-  altitudeText: {fileID: 2664324016762175017, guid: dffa87bb3daf246f0a67052a4781bff4, type: 3}
-  moveSpeedText: {fileID: 8355134081876574015, guid: b635b0c0fcd824a43a407b1d82abb75f, type: 3}
-  verticalSpeedText: {fileID: 4677648576873359380, guid: 90d58253083574ff8aa94de7d138167a, type: 3}
-  headingText: {fileID: 1245218323853011375, guid: 6dab908fd32ba400290630584048c20e, type: 3}
 --- !u!114 &2802895850930213997
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -730,6 +726,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CountdownToRace
   ShowTopMostFoldoutHeaderGroup: 1
   timeLeft: 5
+  audioSource: {fileID: 0}
 --- !u!82 &6344299162242120971
 AudioSource:
   m_ObjectHideFlags: 0
@@ -743,7 +740,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 8c36c1083bd364b0285b3f7f89c3bd96, type: 3}
   m_PlayOnAwake: 1
-  m_Volume: 1
+  m_Volume: 0.9
   m_Pitch: 1
   Loop: 1
   Mute: 0
