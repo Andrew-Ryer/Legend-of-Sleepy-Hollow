@@ -9,7 +9,7 @@ public class ShellScoring_SS : NetworkBehaviour
 
     [Header("Detection")]
     [SerializeField] Vector3 _offset = new Vector3();
-    [SerializeField] Vector3 _halfExtends = new Vector3(0.7086f, 2.316776f, 1.093974f);
+    [SerializeField] Vector3 _halfExtends;
     private Quaternion _orientation = Quaternion.identity;
     [SerializeField] LayerMask _pickupLayer;
     bool spawned;
@@ -21,6 +21,7 @@ public class ShellScoring_SS : NetworkBehaviour
         base.OnNetworkSpawn();
 
         spawned = true;
+        Debug.Log($"Owner ID: {OwnerClientId}");
     }
 
     public override void OnNetworkDespawn()
@@ -43,12 +44,12 @@ public class ShellScoring_SS : NetworkBehaviour
 
         foreach(Collider c in candidates)
         {
-            Debug.Log(c);
+            // Debug.Log(c);
             
             NetworkObject netObj = c.GetComponentInParent<NetworkObject>();
             if (netObj == null) continue;
             
-            Debug.Log(netObj);
+            // Debug.Log(netObj);
 
             if (!netObj.TryGetComponent(out ItemPickup_SS item)) continue;
                         
@@ -64,7 +65,7 @@ public class ShellScoring_SS : NetworkBehaviour
             if (item.ReturnObjectType() == ObjectType_SS.Clam)
                 totalPoints += 10;
 
-            Debug.Log(totalPoints);
+            // Debug.Log(totalPoints);
         }
         Debug.Log(totalPoints);
     }
@@ -74,13 +75,13 @@ public class ShellScoring_SS : NetworkBehaviour
         return totalPoints;
     }
 
-    private void OnDrawGizmosSelected()
-    {
-        Gizmos.color = Color.green;
-        Gizmos.matrix = Matrix4x4.TRS(transform.position + _offset, transform.rotation, Vector3.one);
+    // private void OnDrawGizmosSelected()
+    // {
+    //     Gizmos.color = Color.green;
+    //     Gizmos.matrix = Matrix4x4.TRS(transform.position + _offset, transform.rotation, Vector3.one);
 
-        Gizmos.DrawWireCube(Vector3.zero, _halfExtends * 2f);
-    }
+    //     Gizmos.DrawWireCube(Vector3.zero, _halfExtends * 2f);
+    // }
 
     
     
