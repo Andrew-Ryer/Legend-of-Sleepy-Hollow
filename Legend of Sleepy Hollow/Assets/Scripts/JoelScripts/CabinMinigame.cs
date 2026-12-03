@@ -19,7 +19,7 @@ public sealed class CabinMinigame : MonoBehaviour
     [SerializeField, Min(12f)] float _labelPixelHeight = 24f;
 
     static CabinMinigame _enteringCabin;
-    TextMeshPro _nameLabel;
+    TextMeshPro _nameLabel1;
     Camera _labelCamera;
     bool _completed;
     bool _entryRequested;
