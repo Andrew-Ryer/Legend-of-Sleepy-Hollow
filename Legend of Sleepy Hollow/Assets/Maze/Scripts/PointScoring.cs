@@ -2,26 +2,50 @@ using UnityEngine;
 
 public static class PointScoring
 {
-    public static void AwardWinnerPoint(ulong winnerClientId)
+    const int WinnerPoints = 4;
+
+    public static void AwardMatchPoints(ulong winnerClientId)
     {
         PlayerRoster roster = PlayerRoster.Local;
         if (roster == null)
         {
             Debug.LogWarning(
-                "Maze scoring: no shared PlayerRoster is available; the winner's point cannot be saved to the Overworld."
+                "Maze scoring: no shared PlayerRoster is available; match points cannot be saved to the Overworld."
             );
             return;
         }
 
-        PlayerRosterEntry? winner = roster.FindByClientId(winnerClientId);
-        if (!winner.HasValue)
+        bool winnerFound = false;
+        MazePlayerController[] players = Object.FindObjectsByType<MazePlayerController>(
+            FindObjectsInactive.Exclude,
+            FindObjectsSortMode.None
+        );
+        foreach (MazePlayerController player in players)
         {
-            Debug.LogWarning(
-                $"Maze scoring: client {winnerClientId} is not on the shared PlayerRoster; the winner's point cannot be saved."
-            );
-            return;
+            if (!player.IsSpawned) continue;
+
+            ulong clientId = player.OwnerClientId;
+            bool isWinner = clientId == winnerClientId;
+            if (isWinner) winnerFound = true;
+
+            int points = isWinner ? WinnerPoints : player.CornersTouched;
+            if (points <= 0) continue;
+
+            PlayerRosterEntry? entry = roster.FindByClientId(clientId);
+            if (!entry.HasValue)
+            {
+                Debug.LogWarning(
+                    $"Maze scoring: client {clientId} is not on the shared PlayerRoster; their points cannot be saved."
+                );
+                continue;
+            }
+
+            PlayerRoster.AddPoints(entry.Value.PlayerId, points);
         }
 
-        PlayerRoster.AddPoints(winner.Value.PlayerId, 1);
+        if (!winnerFound)
+            Debug.LogWarning(
+                $"Maze scoring: winner client {winnerClientId} has no spawned MazePlayerController; their {WinnerPoints} points cannot be saved."
+            );
     }
 }

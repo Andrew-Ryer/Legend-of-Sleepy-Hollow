@@ -1,3 +1,4 @@
+using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -18,6 +19,9 @@ public enum SessionPhase
 
 public class SessionStateMachine : NetworkBehaviour
 {
+    [SerializeField, Min(1)]
+    float GameOverDurationSeconds = 5f;
+
     [SerializeField, Min(1)]
     int requiredReadyPlayers = 2;
 
@@ -52,6 +56,7 @@ public class SessionStateMachine : NetworkBehaviour
     );
 
     string _lastBlockedReason = "Waiting for ready players.";
+    Coroutine _returnToOverworldCoroutine;
     public ulong WinnerClientId => _winnerClientId.Value;
 
     public override void OnNetworkSpawn()
@@ -75,6 +80,12 @@ public class SessionStateMachine : NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
+        if (_returnToOverworldCoroutine != null)
+        {
+            StopCoroutine(_returnToOverworldCoroutine);
+            _returnToOverworldCoroutine = null;
+        }
+
         _phase.OnValueChanged -= HandlePhaseChanged;
 
         if (IsServer && NetworkManager != null)
@@ -210,7 +221,7 @@ public class SessionStateMachine : NetworkBehaviour
         }
 
         _winnerClientId.Value = winnerClientId;
-        PointScoring.AwardWinnerPoint(winnerClientId);
+        PointScoring.AwardMatchPoints(winnerClientId);
         ChangePhase(SessionPhase.GameOver, reason);
     }
 
@@ -268,6 +279,24 @@ public class SessionStateMachine : NetworkBehaviour
             _lastBlockedReason = "Waiting for ready players.";
 
         Debug.Log($"[SessionState] {previousPhase} -> {nextPhase} | reason={reason}");
+
+        if (_returnToOverworldCoroutine != null)
+        {
+            StopCoroutine(_returnToOverworldCoroutine);
+            _returnToOverworldCoroutine = null;
+        }
+
+        if (nextPhase == SessionPhase.GameOver)
+            _returnToOverworldCoroutine = StartCoroutine(ReturnToOverworldAfterGameOver());
+    }
+
+    IEnumerator ReturnToOverworldAfterGameOver()
+    {
+        yield return new WaitForSecondsRealtime(GameOverDurationSeconds);
+        _returnToOverworldCoroutine = null;
+
+        if (IsServer && IsSpawned && _phase.Value == SessionPhase.GameOver)
+            PlayerRoster.ReturnToOverworld();
     }
 
     void Reject(string reason)
