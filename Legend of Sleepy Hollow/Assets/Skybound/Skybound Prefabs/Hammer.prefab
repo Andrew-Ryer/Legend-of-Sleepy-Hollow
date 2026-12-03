@@ -2535,7 +2535,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 783862722
+  GlobalObjectIdHash: 1663057893
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -2573,6 +2573,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 5917423277771148926}
     m_Modifications:
+    - target: {fileID: 3141844238207807555, guid: 4b7750b5e9e80d34887ac153c156d69e, type: 3}
+      propertyPath: rareSound
+      value: 
+      objectReference: {fileID: 8300000, guid: 28a3c492cb715cd48aafe66db990e442, type: 3}
+    - target: {fileID: 3141844238207807555, guid: 4b7750b5e9e80d34887ac153c156d69e, type: 3}
+      propertyPath: bounceSound
+      value: 
+      objectReference: {fileID: 8300000, guid: d2e336d46bbfc61499a67336d915d229, type: 3}
     - target: {fileID: 6354462448737128983, guid: 4b7750b5e9e80d34887ac153c156d69e, type: 3}
       propertyPath: m_Name
       value: SkyboundBouncePad (2)
@@ -2643,6 +2651,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 5917423277771148926}
     m_Modifications:
+    - target: {fileID: 3141844238207807555, guid: 4b7750b5e9e80d34887ac153c156d69e, type: 3}
+      propertyPath: rareSound
+      value: 
+      objectReference: {fileID: 8300000, guid: 28a3c492cb715cd48aafe66db990e442, type: 3}
+    - target: {fileID: 3141844238207807555, guid: 4b7750b5e9e80d34887ac153c156d69e, type: 3}
+      propertyPath: bounceSound
+      value: 
+      objectReference: {fileID: 8300000, guid: d2e336d46bbfc61499a67336d915d229, type: 3}
     - target: {fileID: 6354462448737128983, guid: 4b7750b5e9e80d34887ac153c156d69e, type: 3}
       propertyPath: m_Name
       value: SkyboundBouncePad (1)

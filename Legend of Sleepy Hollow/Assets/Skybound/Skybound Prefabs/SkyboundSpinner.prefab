@@ -277,6 +277,8 @@ MonoBehaviour:
   bounceForce: 10
   verticalMultiplier: 0.25
   horizontalMultiplier: 5
+  spinnerSound: {fileID: 8300000, guid: d2e336d46bbfc61499a67336d915d229, type: 3}
+  rareSound: {fileID: 8300000, guid: 28a3c492cb715cd48aafe66db990e442, type: 3}
 --- !u!114 &6439989604161824153
 MonoBehaviour:
   m_ObjectHideFlags: 0
