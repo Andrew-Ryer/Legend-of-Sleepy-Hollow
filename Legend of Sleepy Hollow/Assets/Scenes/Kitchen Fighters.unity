@@ -7103,7 +7103,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7677603149478707562, guid: 3adb5d6a60e2c5c48bac7aedfdffd0fc, type: 3}
       propertyPath: timer
-      value: 10
+      value: 20
       objectReference: {fileID: 0}
     - target: {fileID: 7677603149478707562, guid: 3adb5d6a60e2c5c48bac7aedfdffd0fc, type: 3}
       propertyPath: textMeshProUGUI
