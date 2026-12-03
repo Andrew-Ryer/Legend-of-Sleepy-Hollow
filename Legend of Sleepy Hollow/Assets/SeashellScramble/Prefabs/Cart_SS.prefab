@@ -949,8 +949,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ShellScoring_SS
   ShowTopMostFoldoutHeaderGroup: 1
-  _offset: {x: 0, y: -0.05, z: 1.07}
-  _halfExtends: {x: 0.7086, y: 0.25, z: 0.8}
+  scoreText: {fileID: 0}
+  _offset: {x: 0, y: 0, z: 0}
+  _halfExtends: {x: 0.7086, y: 2.316776, z: 1.093974}
   _pickupLayer:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -1123,6 +1124,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ShellScoring_SS
   ShowTopMostFoldoutHeaderGroup: 1
+  scoreText: {fileID: 0}
   _offset: {x: 0, y: 0, z: 0}
   _halfExtends: {x: 0.7086, y: 2.3167756, z: 1.0939745}
   _pickupLayer:

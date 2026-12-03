@@ -14,12 +14,7 @@ public class CartOwnership_SS : NetworkBehaviour
     {
         base.OnNetworkSpawn();
 
-        if (IsOwner)
-        {
-            RequestCartOwnershipRpc(OwnerClientId);
-            Debug.Log($"Owner ID: {OwnerClientId}");
-        }
-        
+        RequestCartOwnershipRpc(OwnerClientId);
     }
 
     public override void OnNetworkDespawn()
@@ -31,6 +26,7 @@ public class CartOwnership_SS : NetworkBehaviour
     [Rpc(SendTo.Server)]
     void RequestCartOwnershipRpc(ulong cartNetworkId)
     {
+        if (!IsServer) return;
 
         NetworkObject cartObj = Instantiate(prefab, position: transform.position + _offset, rotation: Quaternion.Euler(0, 180, 0));
         
