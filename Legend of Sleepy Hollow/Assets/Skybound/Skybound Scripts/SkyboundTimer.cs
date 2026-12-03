@@ -64,7 +64,7 @@ public class SkyboundTimer : NetworkBehaviour
         {
             CurrentTimer.Value = nextTime;
         }
-        Debug.Log(CurrentTimer.Value);
+        //Debug.Log(CurrentTimer.Value);
     }
 
     public void StartRaceServer()

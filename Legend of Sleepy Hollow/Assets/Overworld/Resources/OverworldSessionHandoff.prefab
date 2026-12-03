@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &7474850966269424484
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7050400446340886982}
+  - component: {fileID: 8635107316633354135}
+  m_Layer: 0
+  m_Name: OverworldSessionHandoff
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7050400446340886982
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7474850966269424484}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8635107316633354135
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7474850966269424484}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b8527e46736e4d8fa968048fcda5f31, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OverworldSessionHandoff
+  _destinations:
+  - scene: 3AM Arcade
+    driver: 4
+    hostButtonPath: Canvas/NetworkUI/HostButton
+    clientButtonPath: Canvas/NetworkUI/ClientButton
+    playerPrefab: {fileID: 0}
+  - scene: PogoParkTestingScene
+    driver: 1
+    hostButtonPath: 
+    clientButtonPath: 
+    playerPrefab: {fileID: 0}
+  - scene: Kitchen Fighters
+    driver: 3
+    hostButtonPath: 
+    clientButtonPath: 
+    playerPrefab: {fileID: 0}
+  - scene: Maze
+    driver: 2
+    hostButtonPath: 
+    clientButtonPath: 
+    playerPrefab: {fileID: 0}
+  - scene: MoScene
+    driver: 1
+    hostButtonPath: 
+    clientButtonPath: 
+    playerPrefab: {fileID: 0}
+  - scene: SkyboundPlaytest
+    driver: 1
+    hostButtonPath: 
+    clientButtonPath: 
+    playerPrefab: {fileID: 0}
+  _sessionPrefab: {fileID: 8476210188761981987, guid: b691c02226f03133dbe628aab1be35f5, type: 3}
+  _hudPrefab: {fileID: 4084421820227248447, guid: 176d5615aaee022b18f8ab9e84d82348, type: 3}
