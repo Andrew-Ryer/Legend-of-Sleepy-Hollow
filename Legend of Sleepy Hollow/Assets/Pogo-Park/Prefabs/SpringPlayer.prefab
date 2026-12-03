@@ -69,6 +69,7 @@ GameObject:
   - component: {fileID: 6289694226753178174}
   - component: {fileID: 4551746438586953416}
   - component: {fileID: 1643632873427676805}
+  - component: {fileID: 7242671298774116549}
   m_Layer: 3
   m_Name: SpringPlayer
   m_TagString: SpringPlayer
@@ -266,6 +267,23 @@ MonoBehaviour:
   _springOrigin: {fileID: 7278705028743983519}
   _degreesForBoost: 300
   _boostMultiplier: 1.25
+--- !u!114 &7242671298774116549
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5694045065026413945}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3278e5c4c66374547b4451d436072039, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SpringPlayerFactionAppearance
+  ShowTopMostFoldoutHeaderGroup: 1
+  _bodyRenderers:
+  - {fileID: 6490289490612173684}
+  _mortalMaterial: {fileID: 2100000, guid: c6bb44601598c9144bdffae0fefd779e, type: 2}
+  _ghostMaterial: {fileID: 2100000, guid: c9a8111d353e77243921e5f61f599179, type: 2}
 --- !u!1 &6741922596350410106
 GameObject:
   m_ObjectHideFlags: 0
