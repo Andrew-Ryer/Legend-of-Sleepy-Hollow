@@ -1,4 +1,5 @@
 // using System.Diagnostics;
+using System.Linq;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AdaptivePerformance;
@@ -16,6 +17,10 @@ public class KitchenMovement : NetworkBehaviour
     [SerializeField] private GameObject cinemachineCamera;
     [SerializeField] private Transform cameraTransform;
     [SerializeField] private Animator animator;
+    // [SerializeField] AudioClip[] footstepSounds;
+    [SerializeField] AudioSource footstepsAudioSource;
+    [SerializeField] float pitchVariation = 0.2f;
+
     [SerializeField] private Animator ghostAnimator;
     [SerializeField] private GameObject mortalPrefab;
     [SerializeField] private GameObject ghostPrefab;
@@ -171,6 +176,37 @@ public class KitchenMovement : NetworkBehaviour
 
         serverMoveDirection = Vector3.ClampMagnitude(direction, 1f);
         hasMovementInput = serverMoveDirection != Vector3.zero;
+        
+        /*
+        //Debug.Log($"Server received movement: {direction}");
+        ulong senderClientId = rpcParams.Receive.SenderClientId;
+        if (senderClientId != OwnerClientId)
+        {
+            Debug.LogWarning(
+                $"[ServerMovement] Rejected movement request for {name} | " +
+                $"senderClientId={senderClientId} | ownerClientId={OwnerClientId}");
+            return;
+        }
+
+        Vector3 clampedDirection = Vector3.ClampMagnitude(direction, 1f);
+        if (clampedDirection == Vector3.zero) return;
+
+        //Rigidbody rb = GetComponentInChildren<Rigidbody>();
+
+       // if (rb != null)
+        //{
+            rb.MovePosition(rb.position + clampedDirection * speed * Time.deltaTime);
+        //}
+        //MaintainServerLane();
+
+        if (!_loggedFirstAcceptedMove)
+        {
+            _loggedFirstAcceptedMove = true;
+            Debug.Log(
+                $"[ServerMovement] Server accepted first movement for {name} | " +
+                $"ownerClientId={OwnerClientId}");
+        }
+        */
     }
 
     void FixedUpdate() 
@@ -201,6 +237,13 @@ public class KitchenMovement : NetworkBehaviour
 
         Vector3 movement = serverMoveDirection * speed * Time.fixedDeltaTime;
 
+        rb.MovePosition(rb.position + movement);
+
+        if (!isAudioPlaying)
+        {
+            PlayFootstepsAudio();
+            isAudioPlaying = true;
+        }
         if (mortalPrefab.activeSelf && mortalRb != null)
             mortalRb.MovePosition(mortalRb.position + movement);
 
@@ -234,6 +277,27 @@ public class KitchenMovement : NetworkBehaviour
         transform.position = position;
     }
     void ApplyPlayerPrefab() //Checks for mortal team or ghost teamn
+
+    //Alyssa contribution
+    void HandleShoot()
+    {
+        if(Keyboard.current.eKey.isPressed) 
+            waterGun.Shoot();
+        else 
+            waterGun.StopShoot();
+    }
+
+    void PlayFootstepsAudio()
+    {
+        footstepsAudioSource.pitch = Random.Range(1 - pitchVariation, 1 + pitchVariation);
+        footstepsAudioSource.Play();
+    }
+
+    void StopFootstepsAudio()
+    {
+        isAudioPlaying = false;
+        footstepsAudioSource.Stop();
+    void ApplyPlayerPrefab()
     {
         if (PlayerRoster.Local == null)
             return;
