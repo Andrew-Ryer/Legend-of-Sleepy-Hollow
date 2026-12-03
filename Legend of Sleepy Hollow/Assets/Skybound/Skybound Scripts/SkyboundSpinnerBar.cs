@@ -32,7 +32,7 @@ public class SkyboundSpinnerBar : NetworkBehaviour
             int random = Random.Range(1, 51);
             if(random == 1 && rareSound != null)
             {
-                SkyboundSoundManager.instance.PlaySoundClip(rareSound, transform, 80f, 0f);
+                SkyboundSoundManager.instance.PlaySoundClip(rareSound, transform, 90f, 0f);
                 SkyboundSoundManager.instance.PlaySoundClip(spinnerSound, transform, 80f, 0.1f);
             }
             SkyboundSoundManager.instance.PlaySoundClip(spinnerSound, transform, 80f, 0.1f);
