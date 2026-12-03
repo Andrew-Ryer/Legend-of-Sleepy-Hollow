@@ -7,7 +7,7 @@ public class WaterGun_KF : NetworkBehaviour
 {
     [Header("Scripting")]
     InteractFire_KF _closestTarget;
-
+    
     [Header("Detection")]
     [SerializeField] float _detectionRadius = 2f;
     [SerializeField] float _detectionAngle = 40f;
@@ -18,11 +18,6 @@ public class WaterGun_KF : NetworkBehaviour
 
     [Header("Misc.")]
     [SerializeField] ParticleSystem waterParticles;
-    [SerializeField] AudioClip[] waterSounds;
-    [SerializeField] AudioSource waterAudioSource;
-    [SerializeField] AudioClip[] fireSounds;
-    [SerializeField] AudioSource fireAudioSource;
-    [SerializeField] float pitchVariation = 0.2f;
     //bool isShooting;
     public override void OnNetworkSpawn()
     {
@@ -69,7 +64,6 @@ public class WaterGun_KF : NetworkBehaviour
             return;
 
         fire.Despawn();
-        PlayFireAudio();
         fireLeft.fireCount.Value--;
         playerScore.Value++;
         Debug.Log("Fires Left: " + fireLeft.fireCount.Value);
@@ -138,39 +132,18 @@ public class WaterGun_KF : NetworkBehaviour
         //StopShoot();
     }
 
-    void PlayWaterAudio()
-    {
-        waterAudioSource.pitch = Random.Range(1 - pitchVariation, 1 + pitchVariation);
-        waterAudioSource.Play();
-    }
-
-    void PlayFireAudio()
-    {
-        fireAudioSource.clip = fireSounds[Random.Range(0, fireSounds.Length)];
-        fireAudioSource.pitch = Random.Range(1 - pitchVariation, 1 + pitchVariation);
-        fireAudioSource.PlayOneShot(fireAudioSource.clip);
-    }
-
     [Rpc(SendTo.ClientsAndHost)]
     void PlayParticlesRpc()
     {
         if (!waterParticles.isPlaying)
-        {
             waterParticles.Play();
-            PlayWaterAudio();
-        }
-            
     }
 
     [Rpc(SendTo.ClientsAndHost)]
     void StopParticlesRpc()
     {
         if (waterParticles.isPlaying)
-        {
             waterParticles.Stop();
-            waterAudioSource.Stop();
-        }
-            
     }
 
 }

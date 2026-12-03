@@ -14,10 +14,6 @@ public class SkyboundPlayerController : NetworkBehaviour
     Vector3 _bounceVelocity;
     Transform _cameraTransform;
 
-    [Header("Player Sounds")]
-    [SerializeField] AudioClip jump;
-
-
     public override void OnNetworkSpawn()
     {
         _characterController.enabled = IsOwner;
@@ -101,7 +97,6 @@ public class SkyboundPlayerController : NetworkBehaviour
         if (_characterController.isGrounded && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
         {
             _verticalSpeed = 5f;
-            SkyboundSoundManager.instance.PlaySoundClip(jump, transform, 80f, 0.1f );
         }
 
         _verticalSpeed += Physics.gravity.y * Time.fixedDeltaTime;

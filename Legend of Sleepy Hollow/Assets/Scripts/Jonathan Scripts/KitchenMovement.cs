@@ -1,8 +1,5 @@
-// using System.Diagnostics;
-using System.Linq;
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.AdaptivePerformance;
 using UnityEngine.InputSystem;
 
 /*
@@ -12,86 +9,25 @@ using UnityEngine.InputSystem;
 
 public class KitchenMovement : NetworkBehaviour
 {
-    [SerializeField] WaterGun_KF waterMortalGun;
-    [SerializeField] WaterGun_KF waterGhostGun;
+    [SerializeField] WaterGun_KF waterGun;
     [SerializeField] private GameObject cinemachineCamera;
     [SerializeField] private Transform cameraTransform;
     [SerializeField] private Animator animator;
-    // [SerializeField] AudioClip[] footstepSounds;
-    [SerializeField] AudioSource footstepsAudioSource;
-    [SerializeField] float pitchVariation = 0.2f;
-
-    [SerializeField] private Animator ghostAnimator;
-    [SerializeField] private GameObject mortalPrefab;
-    [SerializeField] private GameObject ghostPrefab;
-    [SerializeField] private Transform shoulder;
-    // [SerializeField] AudioClip[] footstepSounds;
-    [SerializeField] AudioSource footstepsAudioSource;
-    [SerializeField] float pitchVariation = 0.2f;
-
     public float speed = 5f;
     public ulong OwnerClientId => NetworkObject.OwnerClientId;
 
     const float FirstPlayerLaneZ = 0f;
     const float PlayerLaneSpacing = 1.6f;
     bool _loggedFirstAcceptedMove;
-    bool isAudioPlaying;
 
-    private Rigidbody mortalRb;
-    private Rigidbody ghostRb;
+    private Rigidbody rb;
 
     private Vector3 serverMoveDirection;
     private bool hasMovementInput;
     private void Awake()
     {
-        mortalRb = mortalPrefab.GetComponent<Rigidbody>();
-        ghostRb = ghostPrefab.GetComponent<Rigidbody>();
+        rb = GetComponentInChildren<Rigidbody>();
     }
-    private void OnEnable()
-    {
-        PlayerRoster.SceneArrived += OnSceneArrived;
-    }
-
-    private void OnDisable()
-    {
-        PlayerRoster.SceneArrived -= OnSceneArrived;
-    }
-
-    private void OnSceneArrived(object sender, PlayerRoster.SceneArrivedArgs args)
-    {
-        if (args.sceneName != UnityEngine.SceneManagement.SceneManager.GetActiveScene().name)
-            return;
-
-        if (!IsServer)
-            return;
-    }
-
-    private System.Collections.IEnumerator CheckRosterAfterSpawn()
-    {
-        while (PlayerRoster.Local == null)
-            yield return null;
-
-        var entry = PlayerRoster.Local.FindByClientId(OwnerClientId);
-
-        while (!entry.HasValue)
-        {
-            yield return new WaitForSeconds(0.5f);
-
-            if (PlayerRoster.Local == null)
-                continue;
-
-            entry = PlayerRoster.Local.FindByClientId(OwnerClientId);
-        }
-
-        var player = entry.Value;
-        ApplyPlayerPrefab();
-        Debug.Log($"Assigned Player: {player.Username}");
-        Debug.Log($"Player ID: {player.PlayerId}");
-        Debug.Log($"Client ID: {player.ClientId}");
-        Debug.Log($"Team: {player.Team}");
-        Debug.Log($"Color: {player.ColorIndex}");
-    }
-
     public override void OnNetworkSpawn()
     {
         name = $"Server Movement Player {OwnerClientId}";
@@ -104,12 +40,9 @@ public class KitchenMovement : NetworkBehaviour
         if (cinemachineCamera != null)
             cinemachineCamera.SetActive(IsOwner);
 
-        /*
         Debug.Log(
             $"[ServerMovement] {name} spawned | ownerClientId={OwnerClientId} | " +
             $"position={transform.position} | isOwner={IsOwner} | isServer={IsServer} | isClient={IsClient}");
-        */
-        StartCoroutine(CheckRosterAfterSpawn());
     }
 
     public override void OnNetworkDespawn()
@@ -118,13 +51,11 @@ public class KitchenMovement : NetworkBehaviour
     }
     void Start()
     {
-        /*
         if (NetworkManager.Singleton != null &&
             !NetworkManager.Singleton.IsListening)
         {
             NetworkManager.Singleton.StartHost();
         }
-        */
     }
     void Update()
     {
@@ -161,12 +92,6 @@ public class KitchenMovement : NetworkBehaviour
         MoveIntentRpc(combinedMovement);
 
     }
-    void LateUpdate()
-    {
-        if (!IsOwner) return;
-
-        UpdateCameraTarget();
-    }
 
     [Rpc(SendTo.Server)]
     void MoveIntentRpc(Vector3 direction, RpcParams rpcParams = default)
@@ -176,7 +101,6 @@ public class KitchenMovement : NetworkBehaviour
 
         serverMoveDirection = Vector3.ClampMagnitude(direction, 1f);
         hasMovementInput = serverMoveDirection != Vector3.zero;
-        
         /*
         //Debug.Log($"Server received movement: {direction}");
         ulong senderClientId = rpcParams.Receive.SenderClientId;
@@ -211,7 +135,7 @@ public class KitchenMovement : NetworkBehaviour
 
     void FixedUpdate() 
     {
-        if (!IsServer)
+        if (!IsServer || rb == null)
             return;
 
         //if (!hasMovementInput)
@@ -224,37 +148,14 @@ public class KitchenMovement : NetworkBehaviour
             animator.SetBool("IsMoving", isMoving);
         }
 
-        if (ghostAnimator != null)
-        {
-            ghostAnimator.SetBool("IsMoving", isMoving);
-        }
-
         if (!isMoving)
         {
-            StopFootstepsAudio();
             return;
         }
 
         Vector3 movement = serverMoveDirection * speed * Time.fixedDeltaTime;
 
         rb.MovePosition(rb.position + movement);
-
-        if (!isAudioPlaying)
-        {
-            PlayFootstepsAudio();
-            isAudioPlaying = true;
-        }
-        if (mortalPrefab.activeSelf && mortalRb != null)
-            mortalRb.MovePosition(mortalRb.position + movement);
-
-        if (ghostPrefab.activeSelf && ghostRb != null)
-            ghostRb.MovePosition(ghostRb.position + movement);
-
-        if (!isAudioPlaying)
-        {
-            PlayFootstepsAudio();
-            isAudioPlaying = true;
-        }
     }
 
     void ApplyOwnerColor()
@@ -263,6 +164,8 @@ public class KitchenMovement : NetworkBehaviour
 
         playerRenderer.material.color = Color.HSVToRGB((OwnerClientId * 0.17f) % 1f, 0.75f, 1f);
     }
+
+
 
     static Vector3 GetLanePosition(ulong ownerClientId)
     {
@@ -276,7 +179,6 @@ public class KitchenMovement : NetworkBehaviour
         position.y = GetLanePosition(OwnerClientId).y;
         transform.position = position;
     }
-    void ApplyPlayerPrefab() //Checks for mortal team or ghost teamn
 
     //Alyssa contribution
     void HandleShoot()
@@ -285,65 +187,5 @@ public class KitchenMovement : NetworkBehaviour
             waterGun.Shoot();
         else 
             waterGun.StopShoot();
-    }
-
-    void PlayFootstepsAudio()
-    {
-        footstepsAudioSource.pitch = Random.Range(1 - pitchVariation, 1 + pitchVariation);
-        footstepsAudioSource.Play();
-    }
-
-    void StopFootstepsAudio()
-    {
-        isAudioPlaying = false;
-        footstepsAudioSource.Stop();
-    void ApplyPlayerPrefab()
-    {
-        if (PlayerRoster.Local == null)
-            return;
-        var entry = PlayerRoster.Local.FindByClientId(OwnerClientId);
-        if (!entry.HasValue)
-            return;
-        var player = entry.Value;
-        bool isGhost = player.Team == GameTeam.Ghost;
-        if (mortalPrefab != null)
-            mortalPrefab.SetActive(!isGhost);
-        if (ghostPrefab != null)
-            ghostPrefab.SetActive(isGhost);
-    }
-
-    void UpdateCameraTarget() // if this isn't here, ghost team won't be able to utilize camera
-    {
-        Transform activeModel = null; 
-        if (ghostPrefab != null && ghostPrefab.activeSelf)
-            activeModel = ghostPrefab.transform;
-        else if (mortalPrefab != null && mortalPrefab.activeSelf)
-            activeModel = mortalPrefab.transform;
-        if (activeModel != null && shoulder != null)
-        {
-            shoulder.position = activeModel.position;
-        }
-    }
-
-    //Alyssa contribution
-    void HandleShoot()
-    {
-        WaterGun_KF activeGun = ghostPrefab.activeSelf ? waterGhostGun : waterMortalGun;
-        if(Keyboard.current.eKey.isPressed) 
-            activeGun.Shoot();
-        else 
-            activeGun.StopShoot();
-    }
-
-    void PlayFootstepsAudio()
-    {
-        footstepsAudioSource.pitch = Random.Range(1 - pitchVariation, 1 + pitchVariation);
-        footstepsAudioSource.Play();
-    }
-
-    void StopFootstepsAudio()
-    {
-        isAudioPlaying = false;
-        footstepsAudioSource.Stop();
     }
 }

@@ -1,109 +1,94 @@
 using System.Collections;
 using TMPro;
-using System.Collections.Generic;
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-public sealed class CabinMinigame : MonoBehaviour
+public class CabinMinigame : MonoBehaviour
 {
     [SerializeField] string _sceneName;
     [SerializeField] string _displayName;
-    [SerializeField] BoxCollider _entrance;
-    [SerializeField] BoxCollider _interior;
-    [SerializeField] GameObject _intactCollisions;
-    [SerializeField] Collider _ruinBlocker;
-    [SerializeField] TMP_Text _nameLabel;
-    [SerializeField] GameObject _intact;
-    [SerializeField] GameObject _ruin;
-    [SerializeField] GameTeam _realmTeam;
-    [SerializeField, Min(12f)] float _labelPixelHeight = 24f;
+    [SerializeField] Color _nameColor = new Color(1f, 0.82f, 0.2f);
 
     static CabinMinigame _enteringCabin;
-    TextMeshPro _nameLabel1;
+    TextMeshPro _nameLabel;
     Camera _labelCamera;
-    bool _completed;
-    bool _entryRequested;
-    float _labelLineHeight;
-    float _labelAspect;
-    float _labelOrthographicSize;
-    static readonly List<CabinMinigame> Cabins = new();
-    Bounds _entryBounds;
-    Bounds _interiorBounds;
-    Matrix4x4 _worldToCabin;
 
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetCabins() => Cabins.Clear();
-
-    public static bool IsInsideCabin(Vector3 position)
+    void Awake()
     {
-        foreach (CabinMinigame cabin in Cabins)
-            if (!cabin._completed && cabin._interiorBounds.Contains(cabin._worldToCabin.MultiplyPoint3x4(position)))
-                return true;
-        return false;
-    }
+        BoxCollider doorway = gameObject.AddComponent<BoxCollider>();
+        doorway.isTrigger = true;
+        doorway.center = new Vector3(0f, 1.2f, -1.6f);
+        doorway.size = new Vector3(1.2f, 2.4f, 1f);
 
-    void OnEnable()
-    {
-        _worldToCabin = transform.worldToLocalMatrix;
-        _entryBounds = new Bounds(_entrance.center, _entrance.size);
-        _interiorBounds = new Bounds(_interior.center, _interior.size);
-        Cabins.Add(this);
+        _nameLabel = new GameObject("Minigame Name").AddComponent<TextMeshPro>();
+        _nameLabel.transform.SetParent(transform, false);
+        _nameLabel.transform.localPosition = new Vector3(0f, 4.8f, -0.6f);
+        _nameLabel.text = string.IsNullOrWhiteSpace(_displayName) ? _sceneName : _displayName;
+        _nameLabel.fontSize = 5f;
+        _nameLabel.fontStyle = FontStyles.Bold;
+        _nameLabel.alignment = TextAlignmentOptions.Center;
+        _nameLabel.color = _nameColor;
+        _nameLabel.textWrappingMode = TextWrappingModes.NoWrap;
+        _nameLabel.rectTransform.sizeDelta = new Vector2(9f, 1f);
         _labelCamera = Camera.main;
-        PlayerRoster.CabinProgressChanged += Refresh;
-        Refresh();
-    }
-
-    void OnDisable()
-    {
-        Cabins.Remove(this);
-        PlayerRoster.CabinProgressChanged -= Refresh;
-    }
-
-    void Refresh()
-    {
-        _completed = PlayerRoster.Local != null && PlayerRoster.Local.HasCompletedCabin(_sceneName);
-        bool ghost = _realmTeam == GameTeam.Ghost;
-        _intact.SetActive(!_completed);
-        _ruin.SetActive(_completed);
-        _entrance.enabled = !_completed;
-        _interior.enabled = !_completed;
-        _intactCollisions.SetActive(!_completed);
-        _ruinBlocker.enabled = _completed;
-        _nameLabel.text = _completed ? $"{_displayName}\n<size=65%>COMPLETED — SEALED</size>" : _displayName;
-        _nameLabel.color = ghost ? new Color(0.65f, 0.92f, 1f) : new Color(1f, 0.87f, 0.6f);
-        _nameLabel.ForceMeshUpdate();
-        TMP_LineInfo line = _nameLabel.textInfo.lineInfo[0];
-        _labelLineHeight = line.ascender - line.descender;
-        _labelAspect = 0f;
     }
 
     void LateUpdate()
     {
-        if (_labelCamera == null || _labelLineHeight <= 0f) return;
-        Transform label = _nameLabel.transform;
-        if (label.rotation != _labelCamera.transform.rotation) label.rotation = _labelCamera.transform.rotation;
-        if (_labelAspect == _labelCamera.aspect && _labelOrthographicSize == _labelCamera.orthographicSize) return;
-        _labelAspect = _labelCamera.aspect;
-        _labelOrthographicSize = _labelCamera.orthographicSize;
-        float scale = 2f * _labelOrthographicSize * _labelPixelHeight * Mathf.Sqrt(_labelAspect / (1920f * 1080f)) / _labelLineHeight;
-        if (!Mathf.Approximately(label.localScale.x, scale)) label.localScale = Vector3.one * scale;
+        if (_labelCamera != null)
+            _nameLabel.transform.rotation = _labelCamera.transform.rotation;
     }
 
-    void OnTriggerStay(Collider other)
+    void OnTriggerEnter(Collider other)
     {
         PlayerController player = other.GetComponentInParent<PlayerController>();
-        if (_completed || _entryRequested || player == null || !player.IsSpawned || !player.IsOwner || !player.IsHost) return;
-        if (OverworldRealm.LocalTeam != _realmTeam) return;
-        if (!_entryBounds.Contains(_worldToCabin.MultiplyPoint3x4(player.transform.position))) return;
-        _entryRequested = true;
-        PlayerRoster.GoTo(_sceneName);
+        if (_enteringCabin != null || player == null || !player.IsSpawned || !player.IsOwner || !player.IsHost) return;
+
+        if (!Application.CanStreamedLevelBeLoaded(_sceneName))
+        {
+            Debug.LogError($"Cabin scene '{_sceneName}' is missing from the Scene List.", this);
+            return;
+        }
+
+        PlayerRoster.Local.EnterCabinRpc(_sceneName);
     }
 
-    void OnTriggerExit(Collider other)
+    public static void EnterScene(string sceneName)
     {
-        PlayerController player = other.GetComponentInParent<PlayerController>();
-        if (player != null && player.IsOwner &&
-            !_entryBounds.Contains(_worldToCabin.MultiplyPoint3x4(player.transform.position)))
-            _entryRequested = false;
+        if (_enteringCabin != null) return;
+        _enteringCabin = FindFirstObjectByType<CabinMinigame>();
+        if (_enteringCabin != null)
+            _enteringCabin.StartCoroutine(_enteringCabin.EnterMinigame(sceneName));
+    }
+
+    IEnumerator EnterMinigame(string sceneName)
+    {
+        Time.timeScale = 1f;
+        NetworkManager manager = NetworkManager.Singleton;
+
+        if (manager != null && manager.IsHost)
+        {
+            manager.ConnectionApprovalCallback = (_, response) => response.Approved = false;
+            // Let every client receive the scene change and leave before the host shuts down.
+            while (manager.ConnectedClientsIds.Count > 1) yield return null;
+        }
+
+        // Leave the overworld session so the minigame can use its own network setup.
+        GameSessionManager bootstrap = FindFirstObjectByType<GameSessionManager>();
+        if (bootstrap != null) Destroy(bootstrap.gameObject);
+        yield return null;
+
+        if (manager != null)
+        {
+            manager.Shutdown();
+            while (manager != null && (manager.IsListening || manager.ShutdownInProgress))
+                yield return null;
+
+            if (manager != null) Destroy(manager.gameObject);
+            yield return null;
+        }
+
+        SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
     }
 }

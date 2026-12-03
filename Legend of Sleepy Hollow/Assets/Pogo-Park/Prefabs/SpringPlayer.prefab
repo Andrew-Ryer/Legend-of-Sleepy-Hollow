@@ -10,7 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 7278705028743983519}
   - component: {fileID: 2645691113634898601}
-  m_Layer: 3
+  m_Layer: 0
   m_Name: SpringOrigin
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -69,7 +69,7 @@ GameObject:
   - component: {fileID: 6289694226753178174}
   - component: {fileID: 4551746438586953416}
   - component: {fileID: 1643632873427676805}
-  m_Layer: 3
+  m_Layer: 0
   m_Name: SpringPlayer
   m_TagString: SpringPlayer
   m_Icon: {fileID: 0}
@@ -278,7 +278,7 @@ GameObject:
   - component: {fileID: 7625331695858167915}
   - component: {fileID: 3058208117170264575}
   - component: {fileID: 4288029010394768782}
-  m_Layer: 3
+  m_Layer: 0
   m_Name: Glow Body
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -385,7 +385,7 @@ GameObject:
   - component: {fileID: 6493719186662995086}
   - component: {fileID: 6490289490612173684}
   - component: {fileID: 3588512049468714433}
-  m_Layer: 3
+  m_Layer: 0
   m_Name: Body
   m_TagString: Untagged
   m_Icon: {fileID: 0}

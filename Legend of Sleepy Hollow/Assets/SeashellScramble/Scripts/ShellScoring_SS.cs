@@ -1,88 +1,105 @@
 using UnityEngine;
 using Unity.Netcode;
-using TMPro;
 
 public class ShellScoring_SS : NetworkBehaviour
 {
-    // [SerializeField] TextMeshProUGUI scoreText;
+    // public int shellPoints;
+    // NetworkVariable<int> totalPoints = new NetworkVariable<int>();
     int totalPoints = 0;
-
-    [Header("Detection")]
-    [SerializeField] Vector3 _offset = new Vector3();
-    [SerializeField] Vector3 _halfExtends;
-    private Quaternion _orientation = Quaternion.identity;
-    [SerializeField] LayerMask _pickupLayer;
-    bool spawned;
-
+    // NetworkVariable<int> addedPoints = new NetworkVariable<int>();
+    // [SerializeField] ItemPickup_SS item;
 
 
     public override void OnNetworkSpawn()
     {
         base.OnNetworkSpawn();
 
-        spawned = true;
-        Debug.Log($"Owner ID: {OwnerClientId}");
+        // totalPoints.OnValueChanged += HandlePointsChanged;
     }
 
     public override void OnNetworkDespawn()
-    {        
+    {
+        // totalPoints.OnValueChanged -= HandlePointsChanged;
+        
         base.OnNetworkDespawn();
     }
-
-    void Update()
-    {
-        if (spawned)
-            TrackShellScore();
-    }
-
-    void TrackShellScore()
+    
+    public void OnTriggerEnter(Collider other)
     {
         if (!IsServer) return;
-        Collider[] candidates = Physics.OverlapBox(transform.position + _offset, _halfExtends, _orientation, _pickupLayer);
+        
+        NetworkObject netObj = other.GetComponentInParent<NetworkObject>();
 
-        totalPoints = 0;
-
-        foreach(Collider c in candidates)
+        if (!netObj.TryGetComponent(out ItemPickup_SS item)) return;
+        
+        Debug.Log(item.ReturnObjectType());
+        
+        if (item.ReturnObjectType() == ObjectType_SS.SandDollar)
         {
-            // Debug.Log(c);
-            
-            NetworkObject netObj = c.GetComponentInParent<NetworkObject>();
-            if (netObj == null) continue;
-            
-            // Debug.Log(netObj);
-
-            if (!netObj.TryGetComponent(out ItemPickup_SS item)) continue;
-                        
-            if (item.ReturnObjectType() == ObjectType_SS.SandDollar)
-                totalPoints += 50;
-
-            if (item.ReturnObjectType() == ObjectType_SS.Scallop)
-                totalPoints += 35;
-
-            if (item.ReturnObjectType() == ObjectType_SS.Sundial)
-                totalPoints += 20;
-
-            if (item.ReturnObjectType() == ObjectType_SS.Clam)
-                totalPoints += 10;
-
-            // Debug.Log(totalPoints);
+            totalPoints += 50;
+            // totalPoints.Value += 50;
         }
+
+        if (item.ReturnObjectType() == ObjectType_SS.Scallop)
+        {
+            totalPoints += 35;
+            // totalPoints.Value += 35;
+        }
+
+        if (item.ReturnObjectType() == ObjectType_SS.Sundial)
+        {
+            totalPoints += 20;
+            // totalPoints.Value += 20;
+        }
+
+        if (item.ReturnObjectType() == ObjectType_SS.Clam)
+        {
+            totalPoints += 10;
+            // totalPoints.Value += 10;
+        }
+
         Debug.Log(totalPoints);
+        // Debug.Log(totalPoints.Value);
     }
 
-    public int SendPoints()
-    {
-        return totalPoints;
-    }
-
-    // private void OnDrawGizmosSelected()
+    // public void OnTriggerExit(Collider other)
     // {
-    //     Gizmos.color = Color.green;
-    //     Gizmos.matrix = Matrix4x4.TRS(transform.position + _offset, transform.rotation, Vector3.one);
+    //     NetworkObject netObj = other.GetComponentInParent<NetworkObject>();
 
-    //     Gizmos.DrawWireCube(Vector3.zero, _halfExtends * 2f);
+    //     if (!netObj.TryGetComponent(out ItemPickup_SS item)) return;
+        
+    //     Debug.Log(item.ReturnObjectType());
+        
+    //     if (item.ReturnObjectType() == ObjectType_SS.SandDollar)
+    //     {
+    //         totalPoints -= 50;
+    //         // totalPoints.Value += 50;
+    //     }
+
+    //     if (item.ReturnObjectType() == ObjectType_SS.Scallop)
+    //     {
+    //         totalPoints -= 35;
+    //         // totalPoints.Value += 35;
+    //     }
+
+    //     if (item.ReturnObjectType() == ObjectType_SS.Sundial)
+    //     {
+    //         totalPoints -= 20;
+    //         // totalPoints.Value += 20;
+    //     }
+
+    //     if (item.ReturnObjectType() == ObjectType_SS.Clam)
+    //     {
+    //         totalPoints -= 10;
+    //         // totalPoints.Value += 10;
+    //     }
+
+    //     Debug.Log(totalPoints);
+    //     // Debug.Log(totalPoints.Value);
     // }
-
     
-    
+    // void HandlePointsChanged(NetworkVariable<int> prevNum, int addedNum)
+    // {
+    //     totalPoints.Value = prevNum + addedNum;
+    // }
 }
