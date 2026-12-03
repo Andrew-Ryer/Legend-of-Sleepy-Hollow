@@ -16,7 +16,7 @@ public class PlaneControllers : NetworkBehaviour
     // the rate of altitude change
     private Vector3 verticalSpeed = new Vector3(0f, 0f, 1f);
     // the bank angle of the plane
-    private Vector3 bankRotation = new Vector3(3f, 0f, 0f);
+    private Vector3 bankRotation = new Vector3(5f, 0f, 0f);
     // the heading of the plane
     private Vector3 yawHeading = new Vector3(0f, 1f, 0f);
     float savedYVelocity = 0.0f;

@@ -725,8 +725,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CountdownToRace
   ShowTopMostFoldoutHeaderGroup: 1
-  timeLeft: 5
-  audioSource: {fileID: 0}
+  timeLeft: 6
+  countdown: {fileID: 0}
+  goSound: {fileID: 0}
 --- !u!82 &6344299162242120971
 AudioSource:
   m_ObjectHideFlags: 0
@@ -740,7 +741,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 8c36c1083bd364b0285b3f7f89c3bd96, type: 3}
   m_PlayOnAwake: 1
-  m_Volume: 0.9
+  m_Volume: 0.5
   m_Pitch: 1
   Loop: 1
   Mute: 0
