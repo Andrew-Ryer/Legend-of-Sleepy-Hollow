@@ -274,7 +274,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   spinRight: 0
   spinSpeed: 90
-  bounceForce: 10
+  bounceForce: 7
   verticalMultiplier: 0.25
   horizontalMultiplier: 5
 --- !u!114 &6439989604161824153

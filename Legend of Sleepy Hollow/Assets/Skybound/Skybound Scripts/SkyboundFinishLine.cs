@@ -43,7 +43,7 @@ public class SkyboundFinishLine : NetworkBehaviour
     {
         Debug.Log("Entered");
         if (!IsServer || !IsSpawned) return;
-        
+
         SkyboundPlayerController player = other.GetComponentInChildren<SkyboundPlayerController>();
 
         if (player != null)
@@ -51,6 +51,7 @@ public class SkyboundFinishLine : NetworkBehaviour
             ulong clientId = player.OwnerClientId;
 
             if (!processedPlayers.Contains(clientId))
+            if (!processedPlayers.Contains(clientId) )
             {
                 processedPlayers.Add(clientId);
                 finishedPlayerIds.Add(clientId);
@@ -63,6 +64,10 @@ public class SkyboundFinishLine : NetworkBehaviour
                     timer.firstFinish();
                 }
 
+                if (NetworkManager.Singleton != null && finishedPlayerIds.Count >= NetworkManager.Singleton.ConnectedClientsIds.Count)
+                {
+                    timer.StopTimer();
+                }
             }
         }
     }
@@ -116,5 +121,4 @@ public class SkyboundFinishLine : NetworkBehaviour
 
         Debug.Log(sb.ToString());
     }
-
 }

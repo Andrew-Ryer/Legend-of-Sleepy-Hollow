@@ -59,12 +59,13 @@ public class SkyboundTimer : NetworkBehaviour
         {
             CurrentTimer.Value = 0f;
             TimeOut();
+            CurrentTimer.Value = 0f;
         }
         else
         {
             CurrentTimer.Value = nextTime;
         }
-        //Debug.Log(CurrentTimer.Value);
+        Debug.Log(CurrentTimer.Value);
     }
 
     public void StartRaceServer()
