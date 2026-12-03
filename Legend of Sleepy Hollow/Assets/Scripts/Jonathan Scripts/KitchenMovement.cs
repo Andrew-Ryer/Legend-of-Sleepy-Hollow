@@ -14,8 +14,10 @@ public class KitchenMovement : NetworkBehaviour
     [SerializeField] private GameObject cinemachineCamera;
     [SerializeField] private Transform cameraTransform;
     [SerializeField] private Animator animator;
+    [SerializeField] private Animator ghostAnimator;
     [SerializeField] private GameObject mortalPrefab;
     [SerializeField] private GameObject ghostPrefab;
+    [SerializeField] private Transform shoulder;
     public float speed = 5f;
     public ulong OwnerClientId => NetworkObject.OwnerClientId;
 
@@ -23,13 +25,15 @@ public class KitchenMovement : NetworkBehaviour
     const float PlayerLaneSpacing = 1.6f;
     bool _loggedFirstAcceptedMove;
 
-    private Rigidbody rb;
+    private Rigidbody mortalRb;
+    private Rigidbody ghostRb;
 
     private Vector3 serverMoveDirection;
     private bool hasMovementInput;
     private void Awake()
     {
-        rb = GetComponentInChildren<Rigidbody>();
+        mortalRb = mortalPrefab.GetComponent<Rigidbody>();
+        ghostRb = ghostPrefab.GetComponent<Rigidbody>();
     }
 
 
@@ -70,7 +74,7 @@ public class KitchenMovement : NetworkBehaviour
         }
 
         var player = entry.Value;
-
+        ApplyPlayerPrefab();
         Debug.Log($"Assigned Player: {player.Username}");
         Debug.Log($"Player ID: {player.PlayerId}");
         Debug.Log($"Client ID: {player.ClientId}");
@@ -145,6 +149,12 @@ public class KitchenMovement : NetworkBehaviour
         MoveIntentRpc(combinedMovement);
 
     }
+    void LateUpdate()
+    {
+        if (!IsOwner) return;
+
+        UpdateCameraTarget();
+    }
 
     [Rpc(SendTo.Server)]
     void MoveIntentRpc(Vector3 direction, RpcParams rpcParams = default)
@@ -188,7 +198,7 @@ public class KitchenMovement : NetworkBehaviour
 
     void FixedUpdate() 
     {
-        if (!IsServer || rb == null)
+        if (!IsServer)
             return;
 
         //if (!hasMovementInput)
@@ -201,6 +211,12 @@ public class KitchenMovement : NetworkBehaviour
             animator.SetBool("IsMoving", isMoving);
         }
 
+        if (ghostAnimator != null)
+        {
+            ghostAnimator.SetBool("IsMoving", isMoving);
+        }
+
+
         if (!isMoving)
         {
             return;
@@ -208,7 +224,11 @@ public class KitchenMovement : NetworkBehaviour
 
         Vector3 movement = serverMoveDirection * speed * Time.fixedDeltaTime;
 
-        rb.MovePosition(rb.position + movement);
+        if (mortalPrefab.activeSelf && mortalRb != null)
+            mortalRb.MovePosition(mortalRb.position + movement);
+
+        if (ghostPrefab.activeSelf && ghostRb != null)
+            ghostRb.MovePosition(ghostRb.position + movement);
     }
 
     void ApplyOwnerColor()
@@ -240,5 +260,41 @@ public class KitchenMovement : NetworkBehaviour
             waterGun.Shoot();
         else 
             waterGun.StopShoot();
+    }
+
+    void ApplyPlayerPrefab()
+    {
+        if (PlayerRoster.Local == null)
+            return;
+
+        var entry = PlayerRoster.Local.FindByClientId(OwnerClientId);
+
+        if (!entry.HasValue)
+            return;
+
+        var player = entry.Value;
+
+        bool isGhost = player.Team == GameTeam.Ghost;
+
+        if (mortalPrefab != null)
+            mortalPrefab.SetActive(!isGhost);
+
+        if (ghostPrefab != null)
+            ghostPrefab.SetActive(isGhost);
+    }
+
+    void UpdateCameraTarget()
+    {
+        Transform activeModel = null;
+
+        if (ghostPrefab != null && ghostPrefab.activeSelf)
+            activeModel = ghostPrefab.transform;
+        else if (mortalPrefab != null && mortalPrefab.activeSelf)
+            activeModel = mortalPrefab.transform;
+
+        if (activeModel != null && shoulder != null)
+        {
+            shoulder.position = activeModel.position;
+        }
     }
 }
