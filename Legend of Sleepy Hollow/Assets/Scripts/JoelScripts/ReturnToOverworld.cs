@@ -25,6 +25,13 @@ public class ReturnToOverworld : MonoBehaviour
             );
             return;
         }
+        var handoff = OverworldSessionHandoff.Local;
+        if (handoff != null && handoff.Manager == NetworkManager.Singleton)
+        {
+            handoff.Travel(PlayerRoster.OverworldScene);
+            return;
+        }
+
 
         NetworkManager.Singleton.SceneManager.LoadScene(
             overworldSceneName,

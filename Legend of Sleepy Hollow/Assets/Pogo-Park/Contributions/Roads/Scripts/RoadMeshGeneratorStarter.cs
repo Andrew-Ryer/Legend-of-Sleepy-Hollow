@@ -18,7 +18,6 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
 
     [Min(0.001f)] public float textureRepeatLength = 2f;
     public bool rebuildEveryFrame; // Now only rebuilds when something actually changed
-    public float[] bankAngles;
 
     // Half-width from the spline center to the outside edge of all strips
     public float TotalHalfWidth => GetBandOuterEdgeOffset(MaterialBandCount - 1);
@@ -47,8 +46,10 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
     {
         int lastBand = Mathf.Clamp(bandIndex, 0, MaterialBandCount - 1);
         float edgeOffset = GetBandWidth(0) * 0.5f;
+
         for (int band = 1; band <= lastBand; band++)
             edgeOffset += GetBandWidth(band);
+
         return edgeOffset;
     }
 
@@ -56,20 +57,8 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
     {
         float legacyWidth = bandIndex == 0 ? width : outerStripWidth;
         float value = bandWidths != null && bandIndex < bandWidths.Count ? bandWidths[bandIndex] : legacyWidth;
+
         return Mathf.Max(0f, value);
-    }
-
-    // Returns the bank angle at the same spline parameter used to build the road
-    public float GetBankAngleAt(float parameter)
-    {
-        if (splinePath == null || bankAngles == null || bankAngles.Length == 0)
-            return 0f;
-
-        int segment = Mathf.Clamp((int)parameter, 0, splinePath.SegmentCount - 1);
-        int nextSegment = Mathf.Min(segment + 1, bankAngles.Length - 1);
-        segment = Mathf.Min(segment, bankAngles.Length - 1);
-        float t = Mathf.Clamp01(parameter - segment);
-        return Mathf.SmoothStep(bankAngles[segment], bankAngles[nextSegment], t);
     }
 
     // Returns a point on the top of the road at a lateral offset from its center
@@ -80,15 +69,11 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
 
         Vector3 center = splinePath.SamplePoint(parameter);
         Vector3 tangent = splinePath.SampleTangent(parameter).normalized;
-        float bankAngle = GetBankAngleAt(parameter);
-
         Vector3 side = Vector3.Cross(Vector3.up, tangent).normalized;
-        if (tangent.sqrMagnitude > 0.001f)
-            side = Quaternion.AngleAxis(bankAngle, tangent) * side;
+
         if (side.sqrMagnitude < 0.001f)
             side = Vector3.right;
 
-        center += Vector3.up * Mathf.Abs(Mathf.Sin(bankAngle * Mathf.Deg2Rad) * GetBandWidth(0) * 0.5f);
         center += Vector3.up * Mathf.Max(0f, roadThickness);
         return center + side * lateralOffset;
     }
@@ -140,6 +125,7 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
             if (materials != null && materials.Count > 0)
             {
                 hash = hash * 31 + materials.Count;
+
                 for (int i = 0; i < materials.Count; i++)
                     hash = hash * 31 + (materials[i] != null ? materials[i].GetInstanceID() : 0);
             }
@@ -154,15 +140,10 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
                     hash = hash * 31 + bandWidths[i].GetHashCode();
             }
 
-            if (bankAngles != null)
-            {
-                for (int i = 0; i < bankAngles.Length; i++)
-                    hash = hash * 31 + bankAngles[i].GetHashCode();
-            }
-
             if (splinePath != null)
             {
                 hash = hash * 31 + splinePath.samplesPerSegment;
+
                 if (splinePath.points != null)
                 {
                     for (int i = 0; i < splinePath.points.Length; i++)
@@ -198,13 +179,15 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
         int rungCount = Mathf.Max(2, rungs);
         int bandCount = MaterialBandCount;
         float thickness = Mathf.Max(0f, roadThickness);
+
+        // The mesh is stored in local space, so convert the world-up thickness offset too
+        Vector3 localTopOffset = transform.InverseTransformVector(Vector3.up * thickness);
+
         float halfRoadWidth = GetBandWidth(0) * 0.5f;
         float uvRepeatLength = Mathf.Max(0.001f, textureRepeatLength);
-        Array.Resize(ref bankAngles, splinePath.SegmentCount + 1);
 
-        // Everything that depends only on the rung (not on the band or side) is worked out once here.
-        // Before, this was repeated for every band and side, about 11 times per rung.
-        CacheRungData(rungCount, halfRoadWidth);
+        // Everything that depends only on the rung (not on the band or side) is worked out once here
+        CacheRungData(rungCount);
 
         _vertices.Clear();
         _uvs.Clear();
@@ -216,8 +199,12 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
         for (int band = 0; band < bandCount; band++)
         {
             int sectionCount = band == 0 ? 1 : 2;
-            if (_segmentStartsByBand[band] == null || _segmentStartsByBand[band].Length != sectionCount)
+
+            if (_segmentStartsByBand[band] == null ||
+                _segmentStartsByBand[band].Length != sectionCount)
+            {
                 _segmentStartsByBand[band] = new int[sectionCount];
+            }
         }
 
         // One ribbon section per material: slot 0 is the main road; each later
@@ -230,6 +217,7 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
 
                 float leftOffset;
                 float rightOffset;
+
                 if (band == 0)
                 {
                     leftOffset = -halfRoadWidth;
@@ -239,6 +227,7 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
                 {
                     float innerDistance = GetBandOuterEdgeOffset(band - 1);
                     float outerDistance = innerDistance + GetBandWidth(band);
+
                     if (sideIndex == 0)
                     {
                         leftOffset = -outerDistance;
@@ -258,8 +247,8 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
 
                     Vector3 bottomLeft = centerPoint + right * leftOffset;
                     Vector3 bottomRight = centerPoint + right * rightOffset;
-                    Vector3 topLeft = bottomLeft + Vector3.up * thickness;
-                    Vector3 topRight = bottomRight + Vector3.up * thickness;
+                    Vector3 topLeft = bottomLeft + localTopOffset;
+                    Vector3 topRight = bottomRight + localTopOffset;
 
                     _vertices.Add(bottomLeft);
                     _vertices.Add(bottomRight);
@@ -278,6 +267,7 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
         for (int band = 0; band < bandCount; band++)
         {
             List<int> triangles = _trianglesByBand[band];
+
             foreach (int segmentStart in _segmentStartsByBand[band])
             {
                 for (int rung = 0; rung < rungCount - 1; rung++)
@@ -308,6 +298,7 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
                 int leftNext = leftCurrent + 4;
                 int rightCurrent = rightOuterStart + rung * 4;
                 int rightNext = rightCurrent + 4;
+
                 AddQuad(outerTriangles, leftCurrent, leftNext, leftCurrent + 2, leftNext + 2);
                 AddQuad(outerTriangles, rightCurrent + 1, rightCurrent + 3, rightNext + 1, rightNext + 3);
             }
@@ -317,6 +308,7 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
             int firstRight = rightOuterStart + 1;
             int lastLeft = leftOuterStart + (rungCount - 1) * 4;
             int lastRight = rightOuterStart + (rungCount - 1) * 4 + 1;
+
             AddQuad(outerTriangles, firstLeft, firstLeft + 2, firstRight, firstRight + 2);
             AddQuad(outerTriangles, lastLeft, lastRight, lastLeft + 2, lastRight + 2);
         }
@@ -336,8 +328,10 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
         _generatedMesh.subMeshCount = bandCount;
         _generatedMesh.SetVertices(_vertices);
         _generatedMesh.SetUVs(0, _uvs);
+
         for (int band = 0; band < bandCount; band++)
             _generatedMesh.SetTriangles(_trianglesByBand[band], band);
+
         _generatedMesh.RecalculateNormals();
         _generatedMesh.RecalculateBounds();
 
@@ -345,12 +339,10 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
             _meshFilter.sharedMesh = _generatedMesh;
 
         _meshRenderer.sharedMaterials = GetRendererMaterials(bandCount);
-
-        // Taken after bankAngles was resized so the next Update doesn't see a false change
         _lastSignature = ComputeSignature();
     }
 
-    void CacheRungData(int rungCount, float halfRoadWidth)
+    void CacheRungData(int rungCount)
     {
         if (_rungCenters.Length != rungCount)
         {
@@ -368,17 +360,12 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
             float u = splinePath.ParameterAtDistance(distance);
             Vector3 centerPoint = splinePath.SamplePoint(u);
             Vector3 tangent = splinePath.SampleTangent(u).normalized;
-
-            int splineSegment = Mathf.Min((int)u, splinePath.SegmentCount - 1);
-            float t = u - splineSegment;
-            float bankAngle = Mathf.SmoothStep(bankAngles[splineSegment], bankAngles[splineSegment + 1], t);
-
             Vector3 right = Vector3.Cross(Vector3.up, tangent).normalized;
-            right = Quaternion.AngleAxis(bankAngle, tangent) * right;
-            centerPoint += Vector3.up * Mathf.Abs(Mathf.Sin(bankAngle * Mathf.Deg2Rad) * halfRoadWidth);
 
-            _rungCenters[rung] = centerPoint;
-            _rungRights[rung] = right;
+            // Spline samples are world-space, but mesh vertices are local-space
+            // Convert them so the road object's transform is applied only once
+            _rungCenters[rung] = transform.InverseTransformPoint(centerPoint);
+            _rungRights[rung] = transform.InverseTransformVector(right);
             _rungDistances[rung] = distance;
         }
     }
@@ -388,6 +375,7 @@ public class RoadMeshGeneratorStarter : MonoBehaviour
         if (_trianglesByBand.Length != bandCount)
         {
             _trianglesByBand = new List<int>[bandCount];
+
             for (int band = 0; band < bandCount; band++)
                 _trianglesByBand[band] = new List<int>();
         }
