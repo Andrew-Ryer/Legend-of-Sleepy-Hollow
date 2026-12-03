@@ -20,8 +20,8 @@ public class CameraMouseLock : MonoBehaviour
             Cursor.visible = true;
         }
 
-        if (Mouse.current != null &&
-            Mouse.current.leftButton.wasPressedThisFrame)
+        if (Keyboard.current != null &&
+            Keyboard.current.qKey.wasPressedThisFrame)
         {
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
