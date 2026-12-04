@@ -10,6 +10,7 @@ public class CabinMinigame : MonoBehaviour
     [SerializeField] Color _nameColor = new Color(1f, 0.82f, 0.2f);
 
     static CabinMinigame _enteringCabin;
+    //Error?
     TextMeshPro _nameLabel;
     Camera _labelCamera;
 
