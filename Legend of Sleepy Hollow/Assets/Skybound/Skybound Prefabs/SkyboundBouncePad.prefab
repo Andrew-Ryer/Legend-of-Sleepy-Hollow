@@ -128,3 +128,5 @@ MonoBehaviour:
   bounceForce: 7
   verticalMultiplier: 1.2
   horizontalMultiplier: 2
+  bounceSound: {fileID: 8300000, guid: 1ab432f8eeed9964784a684189a6961b, type: 3}
+  rareSound: {fileID: 0}

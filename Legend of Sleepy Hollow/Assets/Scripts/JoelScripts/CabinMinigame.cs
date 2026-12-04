@@ -2,7 +2,6 @@ using System.Collections;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 public class CabinMinigame : MonoBehaviour
 {
@@ -11,6 +10,7 @@ public class CabinMinigame : MonoBehaviour
     [SerializeField] Color _nameColor = new Color(1f, 0.82f, 0.2f);
 
     static CabinMinigame _enteringCabin;
+    //Error?
     TextMeshPro _nameLabel;
     Camera _labelCamera;
 
@@ -45,18 +45,14 @@ public class CabinMinigame : MonoBehaviour
         PlayerController player = other.GetComponentInParent<PlayerController>();
         if (_enteringCabin != null || player == null || !player.IsSpawned || !player.IsOwner || !player.IsHost) return;
 
-        if (!Application.CanStreamedLevelBeLoaded(_sceneName))
-        {
-            Debug.LogError($"Cabin scene '{_sceneName}' is missing from the Scene List.", this);
-            return;
-        }
+        if (!Loader.CanLoad(_sceneName)) return;
 
         PlayerRoster.Local.EnterCabinRpc(_sceneName);
     }
 
     public static void EnterScene(string sceneName)
     {
-        if (_enteringCabin != null) return;
+        if (_enteringCabin != null || !Loader.CanLoad(sceneName)) return;
         _enteringCabin = FindFirstObjectByType<CabinMinigame>();
         if (_enteringCabin != null)
             _enteringCabin.StartCoroutine(_enteringCabin.EnterMinigame(sceneName));
@@ -89,6 +85,6 @@ public class CabinMinigame : MonoBehaviour
             yield return null;
         }
 
-        SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
+        Loader.Load(sceneName);
     }
 }

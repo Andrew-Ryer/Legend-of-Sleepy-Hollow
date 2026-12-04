@@ -1,15 +1,21 @@
+using System;
+using System.Linq;
 using Unity.Netcode;
 using UnityEngine;
-using System;
 
 public class SkyboundGamemanager : NetworkBehaviour
 {
     public static SkyboundGamemanager Instance { get; private set; }
 
-    [SerializeField] SpawnPoints _spawnPointsHandler; 
-    [SerializeField] SkyboundTimer SkyboundTimer;
+    [SerializeField] SpawnPoints _spawnPointsHandler;
     public NetworkVariable<bool> IsGameStarted = new NetworkVariable<bool>(false);
 
+    [SerializeField] private int fallbackExpectedPlayerCount = 3;
+    [SerializeField] private ReturnToOverworld returnToOverworld;
+    [SerializeField] private float returnToOverworldDelay = 10f;
+
+    private int expectedPlayerCount = 3;
+    private float returnCountdown = -1f;
     public static event Action OnGameStarted;
 
     private void Awake()
@@ -20,9 +26,22 @@ public class SkyboundGamemanager : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        base.OnNetworkSpawn();
+
         if (IsServer)
         {
+            returnCountdown = -1f;
+            RefreshExpectedPlayerCount();
             SkyboundTimer.OnTimerEnded += EndGame;
+            PlayerRoster.PlayerRosterUpdated += HandleRosterUpdated;
+
+            if (NetworkManager.Singleton != null)
+            {
+                NetworkManager.Singleton.OnClientConnectedCallback += HandleClientConnected;
+                NetworkManager.Singleton.OnClientDisconnectCallback += HandleClientDisconnected;
+            }
+
+            CheckAllPlayersConnected();
         }
     }
 
@@ -30,7 +49,38 @@ public class SkyboundGamemanager : NetworkBehaviour
     {
         if (IsServer)
         {
+            returnCountdown = -1f;
             SkyboundTimer.OnTimerEnded -= EndGame;
+            PlayerRoster.PlayerRosterUpdated -= HandleRosterUpdated;
+            CancelInvoke(nameof(StartGame));
+
+            if (NetworkManager.Singleton != null)
+            {
+                NetworkManager.Singleton.OnClientConnectedCallback -= HandleClientConnected;
+                NetworkManager.Singleton.OnClientDisconnectCallback -= HandleClientDisconnected;
+            }
+        }
+
+        base.OnNetworkDespawn();
+    }
+
+    private void Update()
+    {
+        if (!IsServer || returnCountdown < 0f) return;
+
+        returnCountdown -= Time.deltaTime;
+        if (returnCountdown <= 0f)
+        {
+            returnCountdown = -1f;
+
+            if (returnToOverworld != null)
+            {
+                returnToOverworld.ReturnToOverworldScene();
+            }
+            else
+            {
+                Debug.LogWarning("ReturnToOverworld reference is missing on SkyboundGamemanager.");
+            }
         }
     }
 
@@ -44,17 +94,73 @@ public class SkyboundGamemanager : NetworkBehaviour
         return Vector3.up;
     }
 
+    private void RefreshExpectedPlayerCount()
+    {
+        if (PlayerRoster.Local != null)
+        {
+            int claimedCount = PlayerRoster.Local.Snapshot().Count(entry => entry.ClientId != PlayerRoster.UnclaimedClientId);
+
+            if (claimedCount > 0)
+            {
+                expectedPlayerCount = claimedCount;
+                return;
+            }
+        }
+
+        expectedPlayerCount = Mathf.Max(1, fallbackExpectedPlayerCount);
+    }
+
+    private void HandleRosterUpdated(object sender, PlayerRoster.PlayerRosterUpdatedArgs args)
+    {
+        if (!IsServer || IsGameStarted.Value) return;
+        RefreshExpectedPlayerCount();
+        CheckAllPlayersConnected();
+    }
+
+    private void HandleClientConnected(ulong clientId)
+    {
+        if (!IsServer) return;
+        RefreshExpectedPlayerCount();
+        CheckAllPlayersConnected();
+    }
+
+    private void HandleClientDisconnected(ulong clientId)
+    {
+        if (!IsServer || IsGameStarted.Value) return;
+
+        if (NetworkManager.Singleton != null &&
+            NetworkManager.Singleton.ConnectedClientsIds.Count < expectedPlayerCount)
+        {
+            CancelInvoke(nameof(StartGame));
+        }
+    }
+
+    private void CheckAllPlayersConnected()
+    {
+        if (!IsServer || IsGameStarted.Value || expectedPlayerCount <= 0) return;
+        if (NetworkManager.Singleton == null) return;
+
+        int connectedCount = NetworkManager.Singleton.ConnectedClientsIds.Count;
+        if (connectedCount >= expectedPlayerCount)
+        {
+            CancelInvoke(nameof(StartGame));
+            Invoke(nameof(StartGame), 0f);
+        }
+    }
+
+    public void NotifyGameStarted()
+    {
+        IsGameStarted.Value = true;
+        OnGameStarted?.Invoke();
+    }
+
     public void StartGame()
     {
         if (IsServer)
         {
-            IsGameStarted.Value = true;
-            OnGameStarted?.Invoke();
-            Debug.Log("Game Started! Players can now move.");
-
             if (SkyboundTimer.Instance != null)
             {
-                SkyboundTimer.Instance.StartRaceServer();
+                SkyboundTimer.Instance.StartGame();
             }
             else
             {
@@ -66,8 +172,18 @@ public class SkyboundGamemanager : NetworkBehaviour
     public void EndGame(int condition)
     {
         if (!IsServer) return;
-        
+
         IsGameStarted.Value = false;
 
+        if (condition == 0)
+        {
+            Debug.Log("All Players Finished");
+        }
+        else
+        {
+            Debug.Log("Time Ran Out");
+        }
+
+        returnCountdown = returnToOverworldDelay;
     }
 }

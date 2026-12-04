@@ -1,6 +1,8 @@
-using UnityEngine;
-using Unity.Netcode;
+using System.Collections.Generic;
 using TMPro;
+using Unity.Netcode;
+using UnityEngine;
+using static UnityEngine.EventSystems.EventTrigger;
 public class KitchenTimer : NetworkBehaviour
 {
     [SerializeField] private float timer = 5f;
@@ -10,6 +12,11 @@ public class KitchenTimer : NetworkBehaviour
     public NetworkVariable<int> fireCount = new NetworkVariable<int>();
     public NetworkVariable<int> allScores = new NetworkVariable<int>();
     [SerializeField] public TextMeshProUGUI textMeshProUGUI;
+    private int RNG;
+
+    // For building
+    [SerializeField] private bool pointsAwarded;
+
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     public override void OnNetworkSpawn()
     {
@@ -62,7 +69,8 @@ public class KitchenTimer : NetworkBehaviour
         if (!IsServer) return;
 
         WaterGun_KF[] playerTotal = FindObjectsByType<WaterGun_KF>(FindObjectsSortMode.None);
-
+        
+        List<WaterGun_KF> tieBreakerChecker = new  List<WaterGun_KF>();
         int highestScore = -1; // set a base score
         ulong winnerId = ulong.MaxValue;
         bool tie = false;
@@ -72,24 +80,74 @@ public class KitchenTimer : NetworkBehaviour
             int score = player.playerScore.Value;
             if (score > highestScore)
             {
+                tieBreakerChecker.Clear();
+                tieBreakerChecker.Add(player);
                 highestScore = score;
                 winnerId = player.OwnerClientId; //the winner id.
                 tie = false;
             } else if (score == highestScore)
             {
                 tie = true;
+                tieBreakerChecker.Add(player);
             }
         }
 
         if (tie)
         {
             Debug.Log("We need a tiebreaker");
+            RNG = Random.Range(0, tieBreakerChecker.Count);
+            Debug.Log(RNG);
+            winnerId = (ulong)RNG;
+            winnerClientTieBreakerRpc(winnerId, highestScore);
+
         } else
         {
-            Debug.Log("Our Winner... Player " + winnerId);
-            Debug.Log("Winning Score: " + highestScore);
-            textMeshProUGUI.gameObject.SetActive(true);
-            textMeshProUGUI.text = "Our Winner... Player " + winnerId + ". Their score was: " + highestScore;
+            winnerClientRpc(winnerId,highestScore);
         }
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    private void winnerClientRpc(ulong winnerId, int highestScore)
+    {
+        textMeshProUGUI.gameObject.SetActive(true);
+        var entry = PlayerRoster.Local?.FindByClientId(winnerId);
+        textMeshProUGUI.text = "Our Winner... " + (entry.HasValue ? entry.Value.Username : "Player " + winnerId) + ". Their score was: " + highestScore;
+        AwardWinnerPoints(winnerId);
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    private void winnerClientTieBreakerRpc(ulong winnerId, int highestScore)
+    {
+        textMeshProUGUI.gameObject.SetActive(true);
+        var entry = PlayerRoster.Local?.FindByClientId(winnerId);
+        //textMeshProUGUI.text = "Our Winner... Player " + winnerId + ". Their score was: " + highestScore;
+        textMeshProUGUI.text = "TIE BREAKER! \n Through decision...The winner is: " + (entry.HasValue ? entry.Value.Username : "Player " + winnerId) + ". \n Tiebreaker score was: " + highestScore;
+        AwardWinnerPoints(winnerId);
+    }
+
+    private void AwardWinnerPoints(ulong winnerClientId)
+    {
+        if (pointsAwarded)
+            return;
+        var entry = PlayerRoster.Local?.FindByClientId(winnerClientId);
+        if (!entry.HasValue)
+        {
+            StartCoroutine(RetryAwardPoints(winnerClientId));
+            return;
+        }
+        pointsAwarded = true;
+        PlayerRoster.AddPoints(entry.Value.PlayerId, 10);
+        Debug.Log($"Awarded 10 points to {entry.Value.Username}");
+    }
+
+    private System.Collections.IEnumerator RetryAwardPoints(ulong winnerClientId)
+    {
+        yield return new WaitForSeconds(1f);
+        var entry = PlayerRoster.Local?.FindByClientId(winnerClientId);
+        if (!entry.HasValue)
+            yield break;
+        pointsAwarded = true;
+        PlayerRoster.AddPoints(entry.Value.PlayerId, 10);
+        Debug.Log($"Awarded 10 points to {entry.Value.Username}");
     }
 }

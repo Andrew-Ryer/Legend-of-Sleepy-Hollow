@@ -1,4 +1,5 @@
 using System;
+using NUnit.Framework.Constraints;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
@@ -7,12 +8,14 @@ using UnityEngine.UI;
 
 public class SessionHud : MonoBehaviour
 {
+    // For building
+    public const bool HasReturnButton = true;
+    
     [SerializeField] SessionManager _sessionManager;
     [SerializeField] Button _hostButton;
     [SerializeField] Button _clientButton;
     [SerializeField] Button _disconnectButton;
     
-    [SerializeField] Button _returnButton;
     
     [SerializeField] TMP_Text _statusText;
     
@@ -36,7 +39,6 @@ public class SessionHud : MonoBehaviour
         _clientButton.onClick.AddListener(HandleClientClicked);
         _disconnectButton.onClick.AddListener(HandleDisconnectClicked);
         
-        _returnButton.onClick.AddListener(HandleReturnClicked);
         
         SessionManager.SessionChanged += HandleSessionChanged;
         // The session root survives a trip to a minigame and back, so this
@@ -49,8 +51,7 @@ public class SessionHud : MonoBehaviour
         _hostButton.onClick.RemoveListener(HandleHostClicked);
         _clientButton.onClick.RemoveListener(HandleClientClicked);
         _disconnectButton.onClick.RemoveListener(HandleDisconnectClicked);
-        
-        _returnButton.onClick.RemoveListener(HandleReturnClicked);
+       
         
         SessionManager.SessionChanged -= HandleSessionChanged;
     }
@@ -76,7 +77,7 @@ public class SessionHud : MonoBehaviour
         if (SceneManager.GetActiveScene().name == _overworldSceneName)
             return;
 
-        _returnButton.interactable = false;
+        
 
         NetworkManager.Singleton.SceneManager.LoadScene(
             _overworldSceneName,
@@ -107,8 +108,7 @@ public class SessionHud : MonoBehaviour
             NetworkManager.Singleton.IsServer &&
             SceneManager.GetActiveScene().name != _overworldSceneName;
 
-        _returnButton.gameObject.SetActive(canReturn);
-        _returnButton.interactable = canReturn;
+
 
     }
 }
