@@ -4709,7 +4709,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SessionManager
   _networkManager: {fileID: 483103478}
   _transport: {fileID: 483103477}
-  _rosterPrefab: {fileID: 0}
 --- !u!1 &484718476
 GameObject:
   m_ObjectHideFlags: 0
