@@ -16,7 +16,7 @@ GameObject:
   - component: {fileID: -721758620202094519}
   - component: {fileID: -7291583329553218124}
   - component: {fileID: -4369646795856754233}
-  - component: {fileID: -6054522560633167001}
+  - component: {fileID: -5902183461776799559}
   m_Layer: 0
   m_Name: Asky_Inactive
   m_TagString: Untagged
@@ -234,7 +234,7 @@ MonoBehaviour:
   UseRigidBodyForMotion: 0
   AutoUpdateKinematicState: 1
   AutoSetKinematicOnDespawn: 1
---- !u!114 &-6054522560633167001
+--- !u!114 &-5902183461776799559
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

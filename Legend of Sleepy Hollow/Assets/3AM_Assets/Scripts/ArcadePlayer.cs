@@ -6,10 +6,10 @@ public class ArcadePlayer : NetworkBehaviour
 {
     [Header("Player Properties")]
     [SerializeField] private Camera playerCamera;
-
     [SerializeField] private Light playerFlashlight;
-
     [SerializeField] private float speed;
+    [SerializeField] private float jumpForce = 5f;
+
     private float arcadeMachineInteractionRange = 3f;
 
     [Header("Other Variables")]
@@ -17,26 +17,59 @@ public class ArcadePlayer : NetworkBehaviour
 
     private ArcadeGameManager gameManager;
 
+    private Rigidbody playerRigidbody;
+
     private Vector2 moveInput;
 
-    private NetworkVariable<bool> flashlightActive = new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+    private NetworkVariable<bool> flashlightActive =
+        new NetworkVariable<bool>(
+            false,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Owner
+        );
 
     private float defaultSpeed = 5f;
 
     private float messageTimer = 0f;
-    private float flashlightMessageTiemr = 0f;
+    private float flashlightMessageTimer = 0f;
 
     private int flashlightLife = 15;
 
     private bool runHeld = false;
     private bool sneakHeld = false;
 
+    private void Awake()
+    {
+        inputSystemActions = new InputSystem_Actions();
+
+        playerRigidbody = GetComponent<Rigidbody>();
+
+        playerFlashlight.enabled = false;
+    }
+
     public override void OnNetworkSpawn()
     {
-        playerCamera.gameObject.SetActive(IsOwner);
+        playerCamera.enabled = IsOwner;
+
+        AudioListener audioListener =
+            playerCamera.GetComponent<AudioListener>();
+
+        if (audioListener != null)
+        {
+            audioListener.enabled = IsOwner;
+        }
+
+        ArcadePlayerCamera cameraController =
+            playerCamera.GetComponent<ArcadePlayerCamera>();
+
+        if (cameraController != null)
+        {
+            cameraController.enabled = IsOwner;
+        }
 
         flashlightActive.OnValueChanged += FlashlightUpdate;
-        playerFlashlight.gameObject.SetActive(flashlightActive.Value);
+
+        playerFlashlight.enabled = flashlightActive.Value;
 
         if (!IsOwner)
         {
@@ -46,11 +79,11 @@ public class ArcadePlayer : NetworkBehaviour
         gameManager = FindAnyObjectByType<ArcadeGameManager>();
 
         gameManager.flashlightLifeTMP.gameObject.SetActive(true);
-        gameManager.flashlightLifeTMP.text = $"Flashlight: {flashlightLife}";
+
+        gameManager.flashlightLifeTMP.text =
+            $"Flashlight: {flashlightLife}";
 
         gameManager.flashlightLifeDeadTMP.gameObject.SetActive(false);
-
-        inputSystemActions.Enable();
 
         inputSystemActions.ArcadePlayer.Move.performed += OnMove;
         inputSystemActions.ArcadePlayer.Move.canceled += OnMove;
@@ -58,12 +91,14 @@ public class ArcadePlayer : NetworkBehaviour
         inputSystemActions.ArcadePlayer.Run.performed += OnRun;
         inputSystemActions.ArcadePlayer.Run.canceled += OnRun;
 
+
+        inputSystemActions.ArcadePlayer.Jump.performed += OnJump;
+
         inputSystemActions.ArcadePlayer.Interact.performed += OnInteract;
 
-        inputSystemActions.ArcadePlayer.Sneak.performed += OnSneak;
-        inputSystemActions.ArcadePlayer.Sneak.canceled += OnSneak;
-
         inputSystemActions.ArcadePlayer.Flash.performed += OnFlash;
+
+        inputSystemActions.Enable();
     }
 
     public override void OnNetworkDespawn()
@@ -81,26 +116,20 @@ public class ArcadePlayer : NetworkBehaviour
         inputSystemActions.ArcadePlayer.Run.performed -= OnRun;
         inputSystemActions.ArcadePlayer.Run.canceled -= OnRun;
 
-        inputSystemActions.ArcadePlayer.Interact.performed -= OnInteract;
+     
 
-        inputSystemActions.ArcadePlayer.Sneak.performed -= OnSneak;
-        inputSystemActions.ArcadePlayer.Sneak.canceled -= OnSneak;
+        inputSystemActions.ArcadePlayer.Jump.performed -= OnJump;
+
+        inputSystemActions.ArcadePlayer.Interact.performed -= OnInteract;
 
         inputSystemActions.ArcadePlayer.Flash.performed -= OnFlash;
 
         inputSystemActions.Disable();
     }
 
-    private void Awake()
-    {
-        inputSystemActions = new InputSystem_Actions();
-
-        playerFlashlight.gameObject.SetActive(false);
-    }
-
     private void Update()
     {
-        if (!IsOwner)
+        if (!IsOwner || !IsSpawned)
         {
             return;
         }
@@ -112,15 +141,16 @@ public class ArcadePlayer : NetworkBehaviour
             if (messageTimer <= 0f)
             {
                 gameManager.fixedArcadeMachineTMP.gameObject.SetActive(false);
+
                 gameManager.arcadeMachineAlreadyFixedTMP.gameObject.SetActive(false);
             }
         }
 
-        if (flashlightMessageTiemr > 0f)
+        if (flashlightMessageTimer > 0f)
         {
-            flashlightMessageTiemr -= Time.deltaTime;
+            flashlightMessageTimer -= Time.deltaTime;
 
-            if (flashlightMessageTiemr <= 0f)
+            if (flashlightMessageTimer <= 0f)
             {
                 gameManager.flashlightLifeDeadTMP.gameObject.SetActive(false);
             }
@@ -129,6 +159,49 @@ public class ArcadePlayer : NetworkBehaviour
         if (gameManager.GameEnded)
         {
             gameManager.availableArcadeMachineTMP.gameObject.SetActive(false);
+
+            return;
+        }
+
+        ArcadeMachine[] machines = FindObjectsByType<ArcadeMachine>(
+            FindObjectsSortMode.None
+        );
+
+        bool nearMachine = false;
+
+        foreach (ArcadeMachine machine in machines)
+        {
+            float repairDistance = Vector3.Distance(
+                transform.position,
+                machine.transform.position
+            );
+
+            if (repairDistance <= arcadeMachineInteractionRange &&
+                !machine.alreadyFixed)
+            {
+                nearMachine = true;
+
+                break;
+            }
+        }
+
+        gameManager.availableArcadeMachineTMP.gameObject.SetActive(nearMachine);
+    }
+
+    private void FixedUpdate()
+    {
+        if (!IsOwner || !IsSpawned || playerRigidbody.isKinematic)
+        {
+            return;
+        }
+
+        if (gameManager.GameEnded)
+        {
+            playerRigidbody.linearVelocity = new Vector3(
+                0f,
+                playerRigidbody.linearVelocity.y,
+                0f
+            );
 
             return;
         }
@@ -146,27 +219,15 @@ public class ArcadePlayer : NetworkBehaviour
             speed = defaultSpeed;
         }
 
-        Vector3 movePosition = transform.right * moveInput.x + transform.forward * moveInput.y;
+        Vector3 movePosition =
+            transform.right * moveInput.x +
+            transform.forward * moveInput.y;
 
-        transform.position += movePosition * speed * Time.deltaTime;
-
-        ArcadeMachine [] machines = FindObjectsByType<ArcadeMachine>(FindObjectsSortMode.None);
-
-        bool nearMachine = false;
-
-        foreach (ArcadeMachine machine in machines)
-        {
-            float repairDistance = Vector3.Distance(transform.position, machine.transform.position);
-
-            if (repairDistance <= arcadeMachineInteractionRange && !machine.alreadyFixed)
-            {
-                nearMachine = true;
-
-                break;
-            }
-        }
-
-        gameManager.availableArcadeMachineTMP.gameObject.SetActive(nearMachine);
+        playerRigidbody.linearVelocity = new Vector3(
+            movePosition.x * speed,
+            playerRigidbody.linearVelocity.y,
+            movePosition.z * speed
+        );
     }
 
     private void OnMove(InputAction.CallbackContext ctx)
@@ -179,6 +240,26 @@ public class ArcadePlayer : NetworkBehaviour
         runHeld = ctx.ReadValueAsButton();
     }
 
+    private void OnSneak(InputAction.CallbackContext ctx)
+    {
+        sneakHeld = ctx.ReadValueAsButton();
+    }
+
+    private void OnJump(InputAction.CallbackContext ctx)
+    {
+        if (!IsOwner || !IsSpawned ||
+            gameManager.GameEnded || playerRigidbody.isKinematic)
+        {
+            return;
+        }
+
+        playerRigidbody.linearVelocity = new Vector3(
+            playerRigidbody.linearVelocity.x,
+            jumpForce,
+            playerRigidbody.linearVelocity.z
+        );
+    }
+
     private void OnInteract(InputAction.CallbackContext ctx)
     {
         if (!gameManager.GameStarted || gameManager.GameEnded)
@@ -186,14 +267,20 @@ public class ArcadePlayer : NetworkBehaviour
             return;
         }
 
-        ArcadeMachine [] machines = FindObjectsByType<ArcadeMachine>(FindObjectsSortMode.None);
+        ArcadeMachine[] machines = FindObjectsByType<ArcadeMachine>(
+            FindObjectsSortMode.None
+        );
 
         ArcadeMachine closestMachine = null;
+
         float closestDistance = arcadeMachineInteractionRange;
 
         foreach (ArcadeMachine machine in machines)
         {
-            float repairDistance = Vector3.Distance(transform.position, machine.transform.position);
+            float repairDistance = Vector3.Distance(
+                transform.position,
+                machine.transform.position
+            );
 
             if (repairDistance <= closestDistance)
             {
@@ -209,6 +296,7 @@ public class ArcadePlayer : NetworkBehaviour
         }
 
         gameManager.fixedArcadeMachineTMP.gameObject.SetActive(false);
+
         gameManager.arcadeMachineAlreadyFixedTMP.gameObject.SetActive(false);
 
         if (!closestMachine.alreadyFixed)
@@ -228,26 +316,33 @@ public class ArcadePlayer : NetworkBehaviour
     [Rpc(SendTo.Server)]
     private void RepairArcadeMachineRpc(ulong machineId)
     {
-        if (!NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(machineId, out NetworkObject machineObject))
+        if (!NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(
+            machineId,
+            out NetworkObject machineObject))
         {
             return;
         }
 
-        ArcadeMachine machine = machineObject.GetComponent<ArcadeMachine>();
+        ArcadeMachine machine =
+            machineObject.GetComponent<ArcadeMachine>();
 
         if (machine == null)
         {
             return;
         }
 
-        ArcadeGameManager gameManager = FindAnyObjectByType<ArcadeGameManager>();
+        ArcadeGameManager gameManager =
+            FindAnyObjectByType<ArcadeGameManager>();
 
         if (!gameManager.GameStarted || gameManager.GameEnded)
         {
             return;
         }
 
-        float distance = Vector3.Distance(transform.position, machine.transform.position);
+        float distance = Vector3.Distance(
+            transform.position,
+            machine.transform.position
+        );
 
         if (distance > arcadeMachineInteractionRange)
         {
@@ -257,11 +352,6 @@ public class ArcadePlayer : NetworkBehaviour
         machine.RepairMachine();
     }
 
-    private void OnSneak(InputAction.CallbackContext ctx)
-    {
-        sneakHeld = ctx.ReadValueAsButton();
-    }
-
     private void OnFlash(InputAction.CallbackContext ctx)
     {
         if (gameManager.GameEnded)
@@ -269,36 +359,32 @@ public class ArcadePlayer : NetworkBehaviour
             return;
         }
 
-        if (flashlightLife <= 0)
+        if (flashlightActive.Value)
         {
-            gameManager.flashlightLifeDeadTMP.gameObject.SetActive(true);
-
-            flashlightMessageTiemr = 3f;
+            flashlightActive.Value = false;
 
             return;
         }
 
-        flashlightActive.Value = !flashlightActive.Value;
-
-        if (flashlightActive.Value)
+        if (flashlightLife <= 0)
         {
-            flashlightLife--;
+            gameManager.flashlightLifeDeadTMP.gameObject.SetActive(true);
 
-            gameManager.flashlightLifeTMP.text = $"Flashlight: {flashlightLife}";
+            flashlightMessageTimer = 3f;
 
-            if (flashlightLife == 0)
-            {
-                flashlightActive.Value = false;
-
-                gameManager.flashlightLifeDeadTMP.gameObject.SetActive(true);
-
-                flashlightMessageTiemr = 3f;
-            }
+            return;
         }
+
+        flashlightActive.Value = true;
+
+        flashlightLife--;
+
+        gameManager.flashlightLifeTMP.text =
+            $"Flashlight: {flashlightLife}";
     }
 
     private void FlashlightUpdate(bool oldValue, bool newValue)
     {
-        playerFlashlight.gameObject.SetActive(newValue);
+        playerFlashlight.enabled = newValue;
     }
 }
