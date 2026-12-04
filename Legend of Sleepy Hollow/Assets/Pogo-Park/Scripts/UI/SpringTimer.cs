@@ -3,9 +3,7 @@ using System;
 using Unity.Netcode;
 using UnityEngine;
 
-// Updated to now end the game by setting deltaTime to 0 if that feature is enabled
-// As well as featuring an optional countdown that only affects the players in PogoPark
-// Updated both timers to only start when a host joins the game
+// Optional countdown timer for the PogoPark game.
 [RequireComponent(typeof(NetworkObject))]
 public class SpringTimer : NetworkBehaviour
 {
@@ -21,20 +19,27 @@ public class SpringTimer : NetworkBehaviour
     const byte Finished = 3;
     const byte Stopped = 4;
 
-    readonly NetworkVariable<float> _remainingTime = new NetworkVariable<float>(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
-    readonly NetworkVariable<byte> _state = new NetworkVariable<byte>(Waiting,NetworkVariableReadPermission.Everyone,NetworkVariableWritePermission.Server);
+    const byte CountdownStartCue = 0;
+    const byte CountdownTickCue = 1;
+    const byte CountdownGoCue = 2;
+
+    readonly NetworkVariable<float> _remainingTime = new NetworkVariable<float>( 0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+    readonly NetworkVariable<byte> _state = new NetworkVariable<byte>(Waiting, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
     float _serverRemainingTime;
     float _elapsedTime;
     int _lastLoggedSecond = -1;
     int _lastDisplayedSecond = -1;
     int _lastPublishedSecond = -1;
+    int _lastCountdownAudioSecond = -1;
 
     public float TimeLeft => Mathf.Max(0f, _remainingTime.Value);
     public float ElapsedTime => _elapsedTime;
     public bool IsRunning => _state.Value == Countdown || _state.Value == Running;
     public bool HasExpired => _state.Value == Finished;
     public bool GameplayStarted => _state.Value == Running;
+
     public event Action TimerExpired;
 
     void Awake()
@@ -60,6 +65,8 @@ public class SpringTimer : NetworkBehaviour
             {
                 _serverRemainingTime = countdownTime;
                 _state.Value = Countdown;
+                _lastCountdownAudioSecond =
+                    Mathf.CeilToInt(_serverRemainingTime);
             }
             else
             {
@@ -68,6 +75,11 @@ public class SpringTimer : NetworkBehaviour
             }
 
             _remainingTime.Value = _serverRemainingTime;
+
+            if (_state.Value == Countdown)
+                CountdownAudioRpc(CountdownStartCue);
+            else
+                CountdownAudioRpc(CountdownGoCue);
         }
 
         UpdateTimerText();
@@ -91,16 +103,30 @@ public class SpringTimer : NetworkBehaviour
             return;
 
         float deltaTime = Time.deltaTime;
-        _serverRemainingTime = Mathf.Max(0f, _serverRemainingTime - deltaTime);
+        _serverRemainingTime =
+            Mathf.Max(0f, _serverRemainingTime - deltaTime);
 
         if (_state.Value == Running)
             _elapsedTime += deltaTime;
 
         int remainingSeconds = Mathf.CeilToInt(_serverRemainingTime);
+
+        if (_state.Value == Countdown &&
+            remainingSeconds > 0 &&
+            remainingSeconds < _lastCountdownAudioSecond)
+        {
+            _lastCountdownAudioSecond = remainingSeconds;
+            CountdownAudioRpc(CountdownTickCue);
+        }
+
         if (remainingSeconds != _lastLoggedSecond)
         {
             _lastLoggedSecond = remainingSeconds;
-            Debug.Log(_state.Value == Countdown ? $"Game starts in: {remainingSeconds}" : $"Time remaining: {remainingSeconds}");
+
+            Debug.Log(
+                _state.Value == Countdown
+                    ? $"Game starts in: {remainingSeconds}"
+                    : $"Time remaining: {remainingSeconds}");
         }
 
         if (_serverRemainingTime <= 0f)
@@ -111,8 +137,12 @@ public class SpringTimer : NetworkBehaviour
                 _serverRemainingTime = Mathf.Max(0f, timeLeft);
                 _lastLoggedSecond = -1;
                 _lastPublishedSecond = -1;
+                _lastCountdownAudioSecond = -1;
                 _state.Value = Running;
                 _remainingTime.Value = _serverRemainingTime;
+
+                UpdateTimerText();
+                CountdownAudioRpc(CountdownGoCue);
             }
             else
             {
@@ -163,6 +193,7 @@ public class SpringTimer : NetworkBehaviour
         if (newValue == Finished && !IsServer)
         {
             TimerExpired?.Invoke();
+
             if (endGameWhenTimeRunsOut)
                 Time.timeScale = 0f;
         }
@@ -179,12 +210,63 @@ public class SpringTimer : NetworkBehaviour
             return;
         }
 
-        int displayedSeconds = Mathf.CeilToInt(Mathf.Max(0f, _remainingTime.Value));
+        int displayedSeconds =
+            Mathf.CeilToInt(Mathf.Max(0f, _remainingTime.Value));
+
         if (displayedSeconds == _lastDisplayedSecond)
             return;
 
         _lastDisplayedSecond = displayedSeconds;
+
         timerText.text = _state.Value == Countdown ? $"Starting in\n{displayedSeconds}" : $"Time\n{displayedSeconds / 60}:{displayedSeconds % 60:00}";
+    }
+
+    public void PlayPlayerFinishedSound(Vector3 position)
+    {
+        if (IsServer && IsSpawned)
+            PlayerFinishedAudioRpc(position);
+    }
+
+    public void PlayVictorySound()
+    {
+        if (IsServer && IsSpawned)
+            VictoryAudioRpc();
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    void CountdownAudioRpc(byte cue)
+    {
+        SpringAudioManager manager = SpringAudioManager.Instance;
+
+        if (manager == null)
+            return;
+
+        switch (cue)
+        {
+            case CountdownStartCue:
+                manager.PlayCountdownStart();
+                break;
+
+            case CountdownTickCue:
+                manager.PlayCountdownTick();
+                break;
+
+            case CountdownGoCue:
+                manager.PlayCountdownGo();
+                break;
+        }
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    void PlayerFinishedAudioRpc(Vector3 position)
+    {
+        SpringAudioManager.Instance?.PlayPlayerFinished(position);
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    void VictoryAudioRpc()
+    {
+        SpringAudioManager.Instance?.PlayVictory();
     }
 
     public float UpdateTimer()

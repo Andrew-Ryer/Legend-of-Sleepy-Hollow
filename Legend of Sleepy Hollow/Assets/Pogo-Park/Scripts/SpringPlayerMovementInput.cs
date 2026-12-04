@@ -1,7 +1,7 @@
-
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Unity.Netcode.Components;
 
 // Owner input with server-authoritative tilt and spring launches
 public class SpringPlayerMovementInput : NetworkBehaviour
@@ -11,20 +11,20 @@ public class SpringPlayerMovementInput : NetworkBehaviour
     SpringTimer _springTimer;
 
     [Header("Tilt")]
-    [SerializeField] float _turnSpeedDegreesPerSecond = 270; // 270 is the default
+    [SerializeField] float _turnSpeedDegreesPerSecond = 270f;
     float _maximumTiltDegrees = 60f;
     float _uprightRecoverySpeedDegreesPerSecond = 180f;
     float _uprightRecoveryDistance = 2f;
 
-    [Header("Air Gravity")] // Preferably do not change these for now, they are gravity
-    [SerializeField, Min(1f)] float _risingGravityMultiplier = 3.0f; // 3.0 is the default
-    [SerializeField, Min(1f)] float _fallingGravityMultiplier = 5.0f; // 5.0 is the default
+    [Header("Air Gravity")]
+    [SerializeField, Min(1f)] float _risingGravityMultiplier = 3f;
+    [SerializeField, Min(1f)] float _fallingGravityMultiplier = 5f;
 
     [Header("Spring")]
-    float _postLaunchGroundPause = 0.5f; // Delay before it starts trying to fix the player upright
+    float _postLaunchGroundPause = 0.5f;
     [SerializeField] FloatSpring _springSettings = new FloatSpring();
-    [SerializeField, Min(0.05f)] float _secondsToFullCharge = 0.6f; // 0.6 is a good starting point;
-    [SerializeField, Min(0f)] float _maximumCompressionMeters = 5.0f; // 5.0 is the default
+    [SerializeField, Min(0.05f)] float _secondsToFullCharge = 0.6f;
+    [SerializeField, Min(0f)] float _maximumCompressionMeters = 5f;
     [SerializeField] float _minimumChargeSeconds = 0.05f;
     float _minimumGroundNormalDot = 0.5f;
 
@@ -42,18 +42,23 @@ public class SpringPlayerMovementInput : NetworkBehaviour
     bool _chargeLoopAudioActive;
     bool _groundedStateInitialized;
     bool _wasGrounded;
+    bool _suppressLandingAudioUntilGrounded;
+
     NetworkVariable<bool> _hasFinished = new NetworkVariable<bool>(
         false,
         NetworkVariableReadPermission.Everyone,
         NetworkVariableWritePermission.Server);
+
     NetworkVariable<float> _finishTime = new NetworkVariable<float>(
         -1f,
         NetworkVariableReadPermission.Everyone,
         NetworkVariableWritePermission.Server);
+
     NetworkVariable<int> _finalPoints = new NetworkVariable<int>(
         0,
         NetworkVariableReadPermission.Everyone,
         NetworkVariableWritePermission.Server);
+
     NetworkVariable<float> _nextLaunchMultiplier = new NetworkVariable<float>(
         1f,
         NetworkVariableReadPermission.Everyone,
@@ -66,12 +71,18 @@ public class SpringPlayerMovementInput : NetworkBehaviour
     public int FinalPoints => _finalPoints.Value;
     public bool HasNextBounceBoost => _nextLaunchMultiplier.Value > 1f;
     public int LaunchSequence => _launchSequence;
+
     public bool IsSpringOriginGrounded => _springOriginCollider != null && !_springOriginCollider.isTrigger && SpringOriginGrounded;
+
     public bool IsSpringOriginInContact => _springOriginCollider != null && !_springOriginCollider.isTrigger &&
         Time.fixedTime - _lastSupportTime <= Time.fixedDeltaTime * 2.5f;
+
     public bool IsCharging => _spaceHeld && IsSpringOriginGrounded && _chargeTime > 0f;
+
     public float Charge01 => Mathf.Clamp01(_chargeTime / Mathf.Max(0.05f, _secondsToFullCharge));
+
     public float CompressionMeters => _maximumCompressionMeters * Charge01;
+
     public float LastLaunchSpeed => _lastLaunchSpeed;
     public float LastLaunchTime => _lastLaunchTime;
     public Vector3 LastLaunchDirection => _lastLaunchDirection;
@@ -93,12 +104,14 @@ public class SpringPlayerMovementInput : NetworkBehaviour
             return false;
 
         _hasFinished.Value = true;
+        _springTimer?.PlayPlayerFinishedSound(transform.position);
         _turnInput = 0f;
         _spaceHeld = false;
         _spaceWasHeld = false;
         _chargeTime = 0f;
         _body.linearVelocity = Vector3.zero;
         _body.angularVelocity = Vector3.zero;
+
         return true;
     }
 
@@ -114,7 +127,7 @@ public class SpringPlayerMovementInput : NetworkBehaviour
             _finalPoints.Value = Mathf.Clamp(points, 0, 100);
     }
 
-    // Grant user a 1.25x jump boost for their next jump
+    // Grants a boost for the player's next jump
     public void GrantNextBounceBoost(float multiplier)
     {
         if (!IsServer || !IsSpawned || HasFinished || HasNextBounceBoost)
@@ -134,6 +147,7 @@ public class SpringPlayerMovementInput : NetworkBehaviour
         if (_body == null)
         {
             Debug.LogError("SpringPlayerMovementInput requires a Rigidbody on the prefab root.", this);
+
             enabled = false;
             return;
         }
@@ -141,13 +155,14 @@ public class SpringPlayerMovementInput : NetworkBehaviour
         if (_springOriginCollider == null)
         {
             Transform origin = transform.Find("SpringOrigin");
+
             if (origin != null)
                 _springOriginCollider = origin.GetComponent<Collider>();
         }
 
         _springTimer = FindFirstObjectByType<SpringTimer>();
 
-        // This is a side-view movement plane: preserve only world X/Y movement and allow the player to tilt around world Z
+        // Preserve side-view movement on the X/Y plane and allow rotation around Z
         _body.constraints &= ~RigidbodyConstraints.FreezeRotationZ;
         _body.constraints |= RigidbodyConstraints.FreezePositionZ | RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationY;
     }
@@ -163,13 +178,16 @@ public class SpringPlayerMovementInput : NetworkBehaviour
 
         if (keys != null)
         {
-            // D tilts the top of the player to the right, making transform.up point rightward for the launch. A tilts the top to the left
-            if (keys.aKey.isPressed) turn += 1f;
-            if (keys.dKey.isPressed) turn -= 1f;
+            if (keys.aKey.isPressed)
+                turn += 1f;
+
+            if (keys.dKey.isPressed)
+                turn -= 1f;
+
             spaceHeld = keys.spaceKey.isPressed;
         }
 
-        // The host is already the server, so it can apply its own input directly
+        // The host is also the server so it should apply its own input directly
         if (IsServer)
             SetInput(turn, spaceHeld);
         else
@@ -185,19 +203,21 @@ public class SpringPlayerMovementInput : NetworkBehaviour
     [Rpc(SendTo.ClientsAndHost)]
     void ChargeLoopAudioRpc(bool play)
     {
-        SpringAudioManager.Instance?.SetChargeLoop(NetworkObjectId, transform, play);
+        SpringAudioManager.Instance?.SetChargeLoop( NetworkObjectId, transform, play);
     }
 
     [Rpc(SendTo.ClientsAndHost)]
-    void JumpAudioRpc(bool powered)
+    void JumpAudioRpc(bool powered, int clipIndex)
     {
-        SpringAudioManager.Instance?.PlayJump(transform.position, powered);
+        SpringAudioManager.Instance?.PlayJump(transform.position, powered, clipIndex);
     }
 
     [Rpc(SendTo.ClientsAndHost)]
-    void LandAudioRpc()
+    void LandAudioRpc(int clipIndex)
     {
-        SpringAudioManager.Instance?.PlayLand(transform.position);
+        SpringAudioManager.Instance?.PlayLand(
+            transform.position,
+            clipIndex);
     }
 
     [Rpc(SendTo.ClientsAndHost)]
@@ -217,6 +237,17 @@ public class SpringPlayerMovementInput : NetworkBehaviour
 
     void UpdateLandingAudio(bool grounded)
     {
+        if (_suppressLandingAudioUntilGrounded)
+        {
+            _wasGrounded = grounded;
+            _groundedStateInitialized = true;
+
+            if (grounded)
+                _suppressLandingAudioUntilGrounded = false;
+
+            return;
+        }
+
         if (!_groundedStateInitialized)
         {
             _wasGrounded = grounded;
@@ -224,7 +255,9 @@ public class SpringPlayerMovementInput : NetworkBehaviour
         }
         else if (grounded && !_wasGrounded && _launchSequence > 0)
         {
-            LandAudioRpc();
+            int clipIndex = SpringAudioManager.Instance != null ? SpringAudioManager.Instance.GetRandomLandingSoundIndex() : -1;
+
+            LandAudioRpc(clipIndex);
         }
 
         _wasGrounded = grounded;
@@ -271,9 +304,12 @@ public class SpringPlayerMovementInput : NetworkBehaviour
         }
 
         bool grounded = _springOriginCollider != null && !_springOriginCollider.isTrigger && SpringOriginGrounded;
+
         UpdateLandingAudio(grounded);
+
         float normalizedTilt = Mathf.DeltaAngle(0f, _tilt);
         bool outsideSpringTilt = Mathf.Abs(normalizedTilt) > _maximumTiltDegrees;
+
         bool groundResponsePaused = Time.fixedTime < _groundResponsePausedUntil;
         bool recovering = !groundResponsePaused && outsideSpringTilt && (grounded || IsNearGround());
 
@@ -282,22 +318,30 @@ public class SpringPlayerMovementInput : NetworkBehaviour
             float gravityMultiplier = _body.linearVelocity.y > 0f
                 ? _risingGravityMultiplier
                 : _fallingGravityMultiplier;
+
             float extraGravityMultiplier = _body.useGravity ? gravityMultiplier - 1f : gravityMultiplier;
+
             _body.AddForce(Physics.gravity * extraGravityMultiplier, ForceMode.Acceleration);
         }
 
         if (recovering)
         {
             float targetTilt = Mathf.Clamp(normalizedTilt, -_maximumTiltDegrees, _maximumTiltDegrees);
-            _tilt = Mathf.MoveTowardsAngle(_tilt, targetTilt, _uprightRecoverySpeedDegreesPerSecond * Time.fixedDeltaTime);
+
+            _tilt = Mathf.MoveTowardsAngle( _tilt, targetTilt, _uprightRecoverySpeedDegreesPerSecond * Time.fixedDeltaTime);
         }
         else
         {
             _tilt += _turnInput * _turnSpeedDegreesPerSecond * Time.fixedDeltaTime;
+
             if (grounded)
+            {
                 _tilt = Mathf.Clamp(Mathf.DeltaAngle(0f, _tilt), -_maximumTiltDegrees, _maximumTiltDegrees);
+            }
             else
+            {
                 _tilt = Mathf.Repeat(_tilt + 180f, 360f) - 180f;
+            }
         }
 
         _body.MoveRotation(Quaternion.Euler(0f, 0f, _tilt));
@@ -312,13 +356,10 @@ public class SpringPlayerMovementInput : NetworkBehaviour
 
         if (canSpring && _spaceHeld)
         {
-            _chargeTime = Mathf.Min(
-                _chargeTime + Time.fixedDeltaTime,
-                Mathf.Max(0.05f, _secondsToFullCharge));
+            _chargeTime = Mathf.Min(_chargeTime + Time.fixedDeltaTime, Mathf.Max(0.05f, _secondsToFullCharge));
         }
         else if (!canSpring)
         {
-            // Charge only accumulates while the dedicated support collider is actually in contact with a floor-like surface
             _chargeTime = 0f;
         }
 
@@ -328,6 +369,7 @@ public class SpringPlayerMovementInput : NetworkBehaviour
         {
             _lastLaunchSpeed = 0f;
             _lastLaunchDirection = Vector3.zero;
+
             if (canSpring && _chargeTime >= _minimumChargeSeconds)
                 Launch();
 
@@ -337,7 +379,8 @@ public class SpringPlayerMovementInput : NetworkBehaviour
         _spaceWasHeld = _spaceHeld;
     }
 
-    bool IsWaitingForStart => _springTimer != null && !_springTimer.GameplayStarted;
+    bool IsWaitingForStart =>
+        _springTimer != null && !_springTimer.GameplayStarted;
 
     bool IsNearGround()
     {
@@ -350,8 +393,11 @@ public class SpringPlayerMovementInput : NetworkBehaviour
 
         foreach (RaycastHit hit in hits)
         {
-            if (hit.rigidbody == _body || Vector3.Dot(hit.normal, Vector3.up) < _minimumGroundNormalDot)
+            if (hit.rigidbody == _body ||
+                Vector3.Dot(hit.normal, Vector3.up) < _minimumGroundNormalDot)
+            {
                 continue;
+            }
 
             return true;
         }
@@ -361,27 +407,33 @@ public class SpringPlayerMovementInput : NetworkBehaviour
 
     void Launch()
     {
-        if (_springSettings.frequencyHz <= 0f || _maximumCompressionMeters <= 0f)
+        if (_springSettings.frequencyHz <= 0f ||
+            _maximumCompressionMeters <= 0f)
+        {
             return;
+        }
 
-        float charge01 = Mathf.Clamp01(_chargeTime / Mathf.Max(0.05f, _secondsToFullCharge));
+        float charge01 = Mathf.Clamp01(
+            _chargeTime / Mathf.Max(0.05f, _secondsToFullCharge));
+
         float compression = _maximumCompressionMeters * charge01;
 
-        // Compute the release velocity from the existing FloatSpring settings
-        // This uses its current values; it does not modify/tune those settings
         FloatSpring spring = new FloatSpring
         {
             equilibrium = _springSettings.equilibrium,
             frequencyHz = _springSettings.frequencyHz,
             dampingRatio = _springSettings.dampingRatio
         };
+
         spring.SetValue(spring.equilibrium - compression);
 
         const float step = 1f / 120f;
         float launchSpeed = 0f;
+
         for (int i = 0; i < 720; i++)
         {
             spring.Advance(step);
+
             if (spring.Value >= spring.equilibrium)
             {
                 launchSpeed = Mathf.Max(0f, spring.Velocity);
@@ -392,15 +444,19 @@ public class SpringPlayerMovementInput : NetworkBehaviour
         float launchMultiplier = _nextLaunchMultiplier.Value;
         launchSpeed *= launchMultiplier;
         _lastLaunchSpeed = launchSpeed;
-        // The player's Z tilt steers this launch left or right while retaining vertical lift. Z velocity is prevented by the Rigidbody constraint
+
         if (launchSpeed > 0f)
         {
             _lastLaunchDirection = _body.transform.up;
             _lastLaunchTime = Time.time;
             _launchSequence++;
+
             _body.linearVelocity = _lastLaunchDirection * launchSpeed;
             _groundResponsePausedUntil = Time.fixedTime + _postLaunchGroundPause;
-            JumpAudioRpc(launchMultiplier > 1f);
+
+            int jumpClipIndex = SpringAudioManager.Instance != null ? SpringAudioManager.Instance.GetRandomJumpSoundIndex() : -1;
+
+            JumpAudioRpc(launchMultiplier > 1f, jumpClipIndex);
 
             if (launchMultiplier > 1f)
                 _nextLaunchMultiplier.Value = 1f;
@@ -413,27 +469,38 @@ public class SpringPlayerMovementInput : NetworkBehaviour
     {
         CheckSpringOriginContact(collision);
 
-        if (!IsServer || !IsSpawned || !SpringAudioManager.Instance)
-            return;
-
-        bool springSupportContact = false;
-        for (int i = 0; i < collision.contactCount; i++)
+        if (!IsServer ||
+            !IsSpawned ||
+            SpringAudioManager.Instance == null)
         {
-            ContactPoint contact = collision.GetContact(i);
-            if (contact.thisCollider == _springOriginCollider && Vector3.Dot(contact.normal, Vector3.up) >= _minimumGroundNormalDot)
-            {
-                springSupportContact = true;
-                break;
-            }
+            return;
         }
 
-        if (!springSupportContact && !IsSpringOriginGrounded &&
-            SpringAudioManager.Instance.IsCollisionLoudEnough(collision.relativeVelocity.magnitude))
+        SpringPlayerMovementInput otherPlayer = collision.collider.GetComponentInParent<SpringPlayerMovementInput>();
+
+        if (otherPlayer == null || otherPlayer == this)
+            return;
+
+        NetworkObject otherNetworkObject = otherPlayer.GetComponent<NetworkObject>();
+
+        if (otherNetworkObject == null)
+            return;
+
+        // Only the player with the lower ID reports the collision
+        // preventing the same impact from playing twice
+        if (NetworkObjectId > otherNetworkObject.NetworkObjectId)
+            return;
+
+        if (SpringAudioManager.Instance.IsCollisionLoudEnough(collision.relativeVelocity.magnitude))
         {
             CollisionAudioRpc();
         }
     }
-    void OnCollisionStay(Collision collision) => CheckSpringOriginContact(collision);
+
+    void OnCollisionStay(Collision collision)
+    {
+        CheckSpringOriginContact(collision);
+    }
 
     void CheckSpringOriginContact(Collision collision)
     {
@@ -443,7 +510,8 @@ public class SpringPlayerMovementInput : NetworkBehaviour
         for (int i = 0; i < collision.contactCount; i++)
         {
             ContactPoint contact = collision.GetContact(i);
-            // Reject walls and ceilings; only upward-facing support surfaces count
+
+            // Only upward-facing support surfaces count as ground
             if (contact.thisCollider == _springOriginCollider && Vector3.Dot(contact.normal, Vector3.up) >= _minimumGroundNormalDot)
             {
                 _lastSupportTime = Time.fixedTime;
@@ -451,7 +519,55 @@ public class SpringPlayerMovementInput : NetworkBehaviour
             }
         }
     }
+
+    public bool RespawnFromFall(Vector3 position, Vector3 soundPosition)
+    {
+        if (!IsServer || !IsSpawned || HasFinished || _body == null)
+            return false;
+
+        SetChargeLoopAudio(false);
+
+        _turnInput = 0f;
+        _spaceHeld = false;
+        _spaceWasHeld = false;
+        _chargeTime = 0f;
+        _tilt = 0f;
+        _lastSupportTime = float.NegativeInfinity;
+        _groundResponsePausedUntil = Time.fixedTime;
+
+        NetworkTransform networkTransform = GetComponent<NetworkTransform>();
+
+        if (networkTransform != null)
+        {
+            networkTransform.Teleport(
+                position,
+                Quaternion.identity,
+                transform.localScale);
+        }
+        else
+        {
+            _body.position = position;
+            _body.rotation = Quaternion.identity;
+        }
+
+        _body.linearVelocity = Vector3.zero;
+        _body.angularVelocity = Vector3.zero;
+
+        // Prevent respawning onto the start area from triggering a landing sound
+        _wasGrounded = false;
+        _groundedStateInitialized = true;
+        _suppressLandingAudioUntilGrounded = true;
+
+        RespawnErrorAudioRpc(soundPosition);
+        return true;
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    void RespawnErrorAudioRpc(Vector3 position)
+    {
+        SpringAudioManager manager = SpringAudioManager.Instance;
+
+        if (manager != null)
+            manager.PlayError(position);
+    }
 }
-
-
-

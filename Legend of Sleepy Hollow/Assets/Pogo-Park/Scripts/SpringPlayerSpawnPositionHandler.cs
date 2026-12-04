@@ -160,4 +160,17 @@ public class SpringPlayerSpawnPositionHandler : MonoBehaviour
             RecenterSpawnedPlayers();
         }
     }
+
+    // Added for the trigger that respawns you if fallen into
+    public bool TryGetRespawnPosition(ulong clientId, out Vector3 position)
+    {
+        if (_clientSlots.TryGetValue(clientId, out SpringPlayerPosition slot))
+        {
+            position = GetCenteredSpawnPosition(slot);
+            return true;
+        }
+
+        position = default;
+        return false;
+    }
 }
