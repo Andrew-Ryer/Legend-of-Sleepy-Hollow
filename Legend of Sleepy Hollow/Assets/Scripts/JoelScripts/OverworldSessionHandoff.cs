@@ -147,7 +147,7 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
         }
         Bind(owner);
         SessionHud hud = FindFirstObjectByType<SessionHud>();
-        if (scene.name != PlayerRoster.OverworldScene && (hud == null || !hud.HasReturnButton))
+        if (scene.name != PlayerRoster.OverworldScene && (hud == null || !SessionHud.HasReturnButton))
         {
             GameObject controls = Instantiate(_hudPrefab);
             controls.GetComponentInChildren<EventSystem>(true).gameObject.SetActive(EventSystem.current == null);

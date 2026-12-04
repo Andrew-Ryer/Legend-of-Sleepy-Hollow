@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class LeaderboardUI : MonoBehaviour
 {
@@ -10,6 +11,13 @@ public class LeaderboardUI : MonoBehaviour
     [SerializeField, Min(1f)] float _rowSpacing = 20;
 
     const float RefreshIntervalSeconds = 0.2f;
+
+    static readonly Color MortalSlotColor =
+        new Color32(0x7C, 0xFF, 0x7C, 0xFF);
+
+    static readonly Color GhostSlotColor =
+        new Color32(0x00, 0xF5, 0xFF, 0xFF);
+
     float _nextRefreshTime;
     Vector2 _templatePosition;
 
@@ -19,6 +27,8 @@ public class LeaderboardUI : MonoBehaviour
     {
         public RectTransform Transform;
         public TMP_Text Text;
+        public Image Background;
+        public Image PlayerFrame;
     }
 
     void Awake()
@@ -31,12 +41,14 @@ public class LeaderboardUI : MonoBehaviour
 
         if (_slotContainer == null || _slotTemplate == null)
         {
-            Debug.LogError("LeaderboardUI needs a slot container and a slot template.", this);
+            Debug.LogError( "LeaderboardUI needs a slot container and a slot template.", this);
+
             enabled = false;
             return;
         }
 
         _templatePosition = _slotTemplate.anchoredPosition;
+
         LeaderboardRow templateRow = CreateRow(_slotTemplate);
         if (templateRow == null)
         {
@@ -50,25 +62,61 @@ public class LeaderboardUI : MonoBehaviour
 
     void Update()
     {
-        if (_raceProgressTracker == null || Time.unscaledTime < _nextRefreshTime)
+        if (_raceProgressTracker == null ||
+            Time.unscaledTime < _nextRefreshTime)
+        {
             return;
+        }
 
         _nextRefreshTime = Time.unscaledTime + RefreshIntervalSeconds;
+
         IReadOnlyList<RaceProgressTracker.PlayerProgress> rankings = _raceProgressTracker.RankedPlayers;
+
         EnsureRowCount(rankings.Count);
 
         for (int i = 0; i < _rows.Count; i++)
         {
             bool hasPlayer = i < rankings.Count;
             LeaderboardRow row = _rows[i];
+
             row.Transform.gameObject.SetActive(hasPlayer);
+
             if (!hasPlayer)
                 continue;
 
             row.Transform.anchoredPosition = _templatePosition + Vector2.down * (_rowSpacing * i);
-            row.Transform.SetSiblingIndex(i);
-            row.Text.text = $"{i + 1}. {rankings[i].PlayerName} ({Mathf.RoundToInt(rankings[i].Progress)}%)";
+
+            RaceProgressTracker.PlayerProgress player = rankings[i];
+
+            row.Text.text = $"{i + 1}. {player.PlayerName} " + $"({Mathf.RoundToInt(player.Progress)}%)";
+
+            PlayerRoster roster = PlayerRoster.Local;
+            PlayerRosterEntry? rosterEntry = roster != null ? roster.FindByClientId(player.ClientId) : null;
+
+            if (!rosterEntry.HasValue)
+                continue;
+
+            Color teamColor = GetTeamSlotColor(rosterEntry.Value.Team);
+
+            if (row.Background != null)
+                row.Background.color = teamColor;
+
+            if (row.PlayerFrame != null)
+                row.PlayerFrame.color = teamColor;
+
+            if (row.Background == null && row.PlayerFrame == null)
+                row.Text.color = teamColor;
         }
+    }
+
+    static Color GetTeamSlotColor(GameTeam team)
+    {
+        return team switch
+        {
+            GameTeam.Mortal => MortalSlotColor,
+            GameTeam.Ghost => GhostSlotColor,
+            _ => Color.white
+        };
     }
 
     void EnsureRowCount(int count)
@@ -76,6 +124,7 @@ public class LeaderboardUI : MonoBehaviour
         while (_rows.Count < count)
         {
             RectTransform rowTransform = Instantiate(_slotTemplate, _slotContainer);
+
             rowTransform.name = $"Leaderboard Slot {_rows.Count + 1}";
             rowTransform.gameObject.SetActive(true);
 
@@ -89,17 +138,33 @@ public class LeaderboardUI : MonoBehaviour
 
     LeaderboardRow CreateRow(RectTransform rowTransform)
     {
-        TMP_Text text = rowTransform.GetComponentInChildren<TMP_Text>(true);
+        TMP_Text text =
+            rowTransform.GetComponentInChildren<TMP_Text>(true);
+
         if (text == null)
         {
             Debug.LogError("The leaderboard slot template needs a TextMeshPro UI child.", rowTransform);
+
             return null;
+        }
+
+        Image playerFrame = null;
+
+        foreach (Image image in rowTransform.GetComponentsInChildren<Image>(true))
+        {
+            if (image.name.ToLowerInvariant() == "player frame")
+            {
+                playerFrame = image;
+                break;
+            }
         }
 
         return new LeaderboardRow
         {
             Transform = rowTransform,
-            Text = text
+            Text = text,
+            Background = rowTransform.GetComponent<Image>(),
+            PlayerFrame = playerFrame
         };
     }
 }

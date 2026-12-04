@@ -16,7 +16,7 @@ GameObject:
   - component: {fileID: -6891766311507970811}
   - component: {fileID: -8025134315881929273}
   - component: {fileID: 1498750120355692549}
-  - component: {fileID: 9064874025793766156}
+  - component: {fileID: 4311252464785021360}
   m_Layer: 0
   m_Name: HotLava_Inactive
   m_TagString: Untagged
@@ -234,7 +234,7 @@ MonoBehaviour:
   UseRigidBodyForMotion: 0
   AutoUpdateKinematicState: 1
   AutoSetKinematicOnDespawn: 1
---- !u!114 &9064874025793766156
+--- !u!114 &4311252464785021360
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

@@ -242,7 +242,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2fcc1b24da3d1bf468e9d07bea730825, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
-  bounceForce: 20
+  bounceForce: 7
   verticalMultiplier: 0.15
   horizontalMultiplier: 2.5
-  bumperSound: {fileID: 8300000, guid: 5dc754b499df0f5478e1cec4bcf9f17f, type: 3}

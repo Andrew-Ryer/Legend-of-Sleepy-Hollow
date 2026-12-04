@@ -10,9 +10,20 @@ public class SkyboundPlayerController : NetworkBehaviour
     [SerializeField] float _movementSpeed = 4f;
     [SerializeField] float _rotationSpeed = 10f;
     [SerializeField] float _bounceDamping = 2f;
+    [SerializeField] float _jumpSpeed = 7f;
+    [SerializeField] float _jumpBufferTime = 0.15f;
+    [SerializeField] float _lungeHorizontalSpeed = 13.5f;
+    [SerializeField] float _lungeVerticalBoost = 4.2f;
+    [SerializeField] float _lungeDamping = 3.2f;
     float _verticalSpeed;
+    float _jumpBufferTimer;
+    bool _hasAirLunged;
     Vector3 _bounceVelocity;
+    Vector3 _lungeVelocity;
     Transform _cameraTransform;
+
+    [Header("Player Sounds")]
+    [SerializeField] AudioClip jump;
 
     public override void OnNetworkSpawn()
     {
@@ -20,15 +31,7 @@ public class SkyboundPlayerController : NetworkBehaviour
         if (IsOwner)
         {
             _moveAction.action.Enable();
-
-            if (SkyboundGamemanager.Instance != null)
-            {
-                Vector3 randomSpawn = SkyboundGamemanager.Instance.GetRandomSpawnPosition();
-
-                _characterController.enabled = false;
-                transform.position = randomSpawn;
-                _characterController.enabled = true;
-            }
+            Respawn();
         }
 
         if (Camera.main != null)
@@ -45,6 +48,92 @@ public class SkyboundPlayerController : NetworkBehaviour
         }
     }
 
+    public void Respawn()
+    {
+        if (!IsSpawned) return;
+
+        if (!IsOwner)
+        {
+            RespawnOwnerRpc();
+            return;
+        }
+
+        _verticalSpeed = 0f;
+        _bounceVelocity = Vector3.zero;
+        _lungeVelocity = Vector3.zero;
+        _jumpBufferTimer = 0f;
+        _hasAirLunged = false;
+
+        if (SkyboundGamemanager.Instance != null)
+        {
+            Vector3 randomSpawn = SkyboundGamemanager.Instance.GetRandomSpawnPosition();
+
+            _characterController.enabled = false;
+            transform.position = randomSpawn;
+            _characterController.enabled = true;
+        }
+    }
+
+    [Rpc(SendTo.Owner)]
+    private void RespawnOwnerRpc()
+    {
+        Respawn();
+    }
+
+    void Update()
+    {
+        if (!IsSpawned || !IsOwner) return;
+
+        if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
+        {
+            if (!_characterController.isGrounded && !_hasAirLunged)
+            {
+                TriggerAirLunge();
+            }
+            else
+            {
+                _jumpBufferTimer = _jumpBufferTime;
+            }
+        }
+        else if (_jumpBufferTimer > 0f)
+        {
+            _jumpBufferTimer -= Time.deltaTime;
+        }
+    }
+
+    private void TriggerAirLunge()
+    {
+        _hasAirLunged = true;
+
+        Vector3 lungeDir = transform.forward;
+        if (Keyboard.current != null && _cameraTransform != null)
+        {
+            Vector3 input = Vector3.zero;
+            if (Keyboard.current.wKey.isPressed) input.z += 1f;
+            if (Keyboard.current.sKey.isPressed) input.z -= 1f;
+            if (Keyboard.current.dKey.isPressed) input.x += 1f;
+            if (Keyboard.current.aKey.isPressed) input.x -= 1f;
+
+            Vector3 inputDir = new Vector3(input.x, 0f, input.z).normalized;
+            if (inputDir.magnitude >= 0.1f)
+            {
+                Vector3 cameraForward = _cameraTransform.forward;
+                Vector3 cameraRight = _cameraTransform.right;
+                cameraForward.y = 0f;
+                cameraRight.y = 0f;
+                cameraForward.Normalize();
+                cameraRight.Normalize();
+
+                lungeDir = (cameraForward * inputDir.z + cameraRight * inputDir.x).normalized;
+                transform.rotation = Quaternion.LookRotation(lungeDir);
+            }
+        }
+
+        _verticalSpeed = Mathf.Max(_verticalSpeed * 0.25f, _lungeVerticalBoost);
+        _lungeVelocity = lungeDir * _lungeHorizontalSpeed;
+        SkyboundSoundManager.instance.PlaySoundClip(jump, transform, 80f, 0.1f);
+    }
+
     void FixedUpdate()
     {
         if (!IsSpawned || !IsOwner) return;
@@ -54,10 +143,20 @@ public class SkyboundPlayerController : NetworkBehaviour
             if (_characterController.isGrounded && _verticalSpeed < 0f)
             {
                 _verticalSpeed = -2f;
+                _hasAirLunged = false;
             }
             _verticalSpeed += Physics.gravity.y * Time.fixedDeltaTime;
             _characterController.Move(Vector3.up * _verticalSpeed * Time.fixedDeltaTime);
             return;
+        }
+
+        if (_characterController.isGrounded)
+        {
+            _hasAirLunged = false;
+            if (_verticalSpeed < 0f)
+            {
+                _verticalSpeed = -2f;
+            }
         }
 
         Vector3 input = Vector3.zero;
@@ -89,28 +188,27 @@ public class SkyboundPlayerController : NetworkBehaviour
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, _rotationSpeed * Time.fixedDeltaTime);
         }
 
-        if (_characterController.isGrounded && _verticalSpeed < 0f)
+        if (_characterController.isGrounded && _jumpBufferTimer > 0f)
         {
-            _verticalSpeed = -2f;
-        }
-
-        if (_characterController.isGrounded && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
-        {
-            _verticalSpeed = 5f;
+            _verticalSpeed = _jumpSpeed;
+            _jumpBufferTimer = 0f;
+            _hasAirLunged = false;
+            SkyboundSoundManager.instance.PlaySoundClip(jump, transform, 80f, 0.1f);
         }
 
         _verticalSpeed += Physics.gravity.y * Time.fixedDeltaTime;
         motion.y = _verticalSpeed;
         _bounceVelocity = Vector3.Lerp(_bounceVelocity, Vector3.zero, _bounceDamping * Time.fixedDeltaTime);
-        Vector3 finalMotion = motion + _bounceVelocity;
+        _lungeVelocity = Vector3.Lerp(_lungeVelocity, Vector3.zero, _lungeDamping * Time.fixedDeltaTime);
+        Vector3 finalMotion = motion + _bounceVelocity + _lungeVelocity;
 
         _characterController.Move(finalMotion * Time.fixedDeltaTime);
     }
 
-    public void Bounce(float force, Vector3 direction, float verticalMultiplier = 1.2f, float horizontalMultiplier = 2.0f)
+    public void Bounce(float force, Vector3 direction, float verticalMultiplier = 1.2f, float horizontalMultiplier = 0f)
     {
-        _verticalSpeed = force * verticalMultiplier;
-        direction.y = 0f;
-        _bounceVelocity = direction.normalized * (force * horizontalMultiplier);
+        Vector3 dir = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.up;
+        _verticalSpeed = dir.y * force * verticalMultiplier;
+        _bounceVelocity = new Vector3(dir.x, 0f, dir.z) * (force * horizontalMultiplier);
     }
 }

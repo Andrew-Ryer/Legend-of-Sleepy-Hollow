@@ -3,10 +3,10 @@ using UnityEngine.InputSystem;
 
 public class ArcadePlayerCamera : MonoBehaviour
 {
-    [Header("ArcadePlayer Reference")]
+    [Header("ArcadePlayer")]
     [SerializeField] private Transform arcadePlayer;
 
-    [Header("Other Variables")]
+    [Header("ArcadePlayer Camera")]
     private float cameraSensitivity = 1f;
     private float verticalRotation = 0f;
 
@@ -47,6 +47,7 @@ public class ArcadePlayerCamera : MonoBehaviour
         float y = mouseMovement.y * cameraSensitivity;
 
         verticalRotation -= y;
+
         verticalRotation = Mathf.Clamp(verticalRotation, -90f, 90f);
 
         transform.localRotation = Quaternion.Euler(verticalRotation, 0f, 0f);

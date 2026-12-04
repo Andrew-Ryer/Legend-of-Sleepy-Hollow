@@ -36,8 +36,8 @@ public class KitchenMovement : NetworkBehaviour
     private void Awake()
     {
         rb = GetComponentInChildren<Rigidbody>();
-        mortalRb = mortalPrefab.GetComponent<Rigidbody>();
-        ghostRb = ghostPrefab.GetComponent<Rigidbody>();
+        // mortalRb = mortalPrefab.GetComponent<Rigidbody>();
+        // ghostRb = ghostPrefab.GetComponent<Rigidbody>();
     }
     private void OnEnable()
     {
@@ -81,7 +81,7 @@ public class KitchenMovement : NetworkBehaviour
         Debug.Log($"Player ID: {player.PlayerId}");
         Debug.Log($"Client ID: {player.ClientId}");
         Debug.Log($"Team: {player.Team}");
-        Debug.Log($"Color: {player.ColorIndex}");
+        //Debug.Log($"Color: {player.ColorIndex}");
     }
 
     public override void OnNetworkSpawn()
@@ -218,16 +218,16 @@ public class KitchenMovement : NetworkBehaviour
         Vector3 movement = serverMoveDirection * speed * Time.fixedDeltaTime;
 
         rb.MovePosition(rb.position + movement);
-        if (!isAudioPlaying)
-        {
-            PlayFootstepsAudio();
-            isAudioPlaying = true;
-        }
-        if (mortalPrefab.activeSelf && mortalRb != null)
-            mortalRb.MovePosition(mortalRb.position + movement);
-
-        if (ghostPrefab.activeSelf && ghostRb != null)
-            ghostRb.MovePosition(ghostRb.position + movement);
+        // if (!isAudioPlaying)
+        // {
+        //     PlayFootstepsAudio();
+        //     isAudioPlaying = true;
+        // }
+        // if (mortalPrefab.activeSelf && mortalRb != null)
+        //     mortalRb.MovePosition(mortalRb.position + movement);
+        //
+        // if (ghostPrefab.activeSelf && ghostRb != null)
+        //     ghostRb.MovePosition(ghostRb.position + movement);
 
     }
 
@@ -250,16 +250,6 @@ public class KitchenMovement : NetworkBehaviour
         position.y = GetLanePosition(OwnerClientId).y;
         transform.position = position;
     }
-    void ApplyPlayerPrefab() //Checks for mortal team or ghost teamn
-
-    //Alyssa contribution
-    void HandleShoot()
-    {
-        if(Keyboard.current.eKey.isPressed) 
-            waterGun.Shoot();
-        else 
-            waterGun.StopShoot();
-    }
 
     void PlayFootstepsAudio()
     {
@@ -269,7 +259,7 @@ public class KitchenMovement : NetworkBehaviour
 
     void StopFootstepsAudio()
     {
-        isAudioPlaying = false;
+        //isAudioPlaying = false;
         footstepsAudioSource.Stop();
     }
 
