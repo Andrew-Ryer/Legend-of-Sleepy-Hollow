@@ -22,9 +22,7 @@ public class SkyboundSoundManager : MonoBehaviour
         float clipLength = audioSource.clip.length;
         audioSource.time = time;
         audioSource.Play();
-        Debug.Log("Finished");
         Destroy(audioSource.gameObject, clipLength);
-
 
     }
     

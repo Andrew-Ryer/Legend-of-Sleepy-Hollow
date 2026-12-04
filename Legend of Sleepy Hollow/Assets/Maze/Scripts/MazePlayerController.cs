@@ -21,8 +21,24 @@ public class MazePlayerController : NetworkBehaviour
     float _verticalSpeed;
     int _startingCorner = -1;
     int _reachedCornersMask;
+    int _touchedCornersMask;
     bool _progressResetForPlayingMatch;
     SessionStateMachine _sessionStateMachine;
+
+    public int CornersTouched
+    {
+        get
+        {
+            int count = 0;
+            int mask = _touchedCornersMask;
+            while (mask != 0)
+            {
+                count++;
+                mask &= mask - 1;
+            }
+            return count;
+        }
+    }
 
     public override void OnNetworkSpawn()
     {
@@ -37,6 +53,7 @@ public class MazePlayerController : NetworkBehaviour
         }
 
         _reachedCornersMask = 0;
+        _touchedCornersMask = 0;
         _progressResetForPlayingMatch = false;
 
         ApplySpawnPosition(_spawnPosition.Value);
@@ -81,12 +98,14 @@ public class MazePlayerController : NetworkBehaviour
             if (!_progressResetForPlayingMatch)
             {
                 _reachedCornersMask = 0;
+                _touchedCornersMask = 0;
                 _progressResetForPlayingMatch = true;
             }
         }
         else
         {
             _reachedCornersMask = 0;
+            _touchedCornersMask = 0;
             _progressResetForPlayingMatch = false;
             if (IsOwner)
                 _verticalSpeed = -2f;
@@ -105,6 +124,18 @@ public class MazePlayerController : NetworkBehaviour
         _verticalSpeed += Physics.gravity.y * Time.deltaTime;
         motion.y = _verticalSpeed;
         _characterController.Move(motion * Time.deltaTime);
+
+        Vector3 facingDirection = _characterController.velocity;
+        facingDirection.y = 0f;
+        if (facingDirection.sqrMagnitude > 0.0001f)
+        {
+            Quaternion targetRotation = Quaternion.LookRotation(facingDirection);
+            transform.rotation = Quaternion.Slerp(
+                transform.rotation,
+                targetRotation,
+                Time.deltaTime * 10f
+            );
+        }
     }
 
     [Rpc(SendTo.Server)]
@@ -131,6 +162,8 @@ public class MazePlayerController : NetworkBehaviour
 
         if (cornerIndex < 0 || cornerIndex >= 4)
             return;
+
+        _touchedCornersMask |= 1 << cornerIndex;
 
         if (cornerIndex == _startingCorner)
         {

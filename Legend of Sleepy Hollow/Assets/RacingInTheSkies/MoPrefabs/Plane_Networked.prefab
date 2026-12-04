@@ -604,7 +604,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 178842699
+  GlobalObjectIdHash: 1950425921
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -635,16 +635,6 @@ MonoBehaviour:
   rb: {fileID: 4369100764048930832}
   speed: {x: 10, y: 0, z: 0}
   topSpeed: {x: 100, y: 0, z: 0}
-  throttleAcceleration: 10
-  brakeAcceleration: 15
-  horizontalAcceleration: 100
-  turnSpeedDegreesPerSecond: 120
-  pitchSpeedDegreesPerSecond: 60
-  maximumPitchDegrees: 45
-  maximumBankDegrees: 35
-  bankResponseDegreesPerSecond: 120
-  verticalAcceleration: 12
-  maximumVerticalSpeed: 12
 --- !u!114 &2802895850930213997
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -735,7 +725,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CountdownToRace
   ShowTopMostFoldoutHeaderGroup: 1
-  timeLeft: 5
+  timeLeft: 6
+  countdown: {fileID: 0}
+  goSound: {fileID: 0}
 --- !u!82 &6344299162242120971
 AudioSource:
   m_ObjectHideFlags: 0
@@ -749,7 +741,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 8c36c1083bd364b0285b3f7f89c3bd96, type: 3}
   m_PlayOnAwake: 1
-  m_Volume: 1
+  m_Volume: 0.3
   m_Pitch: 1
   Loop: 1
   Mute: 0
