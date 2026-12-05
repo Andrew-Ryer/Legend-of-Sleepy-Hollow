@@ -16,7 +16,7 @@ GameObject:
   - component: {fileID: -135604667386120173}
   - component: {fileID: 4734442608839009027}
   - component: {fileID: 4205307906040878900}
-  - component: {fileID: -6599510481314810910}
+  - component: {fileID: -5563873459847307188}
   m_Layer: 0
   m_Name: XOXOXO_Inactive
   m_TagString: Untagged
@@ -234,7 +234,7 @@ MonoBehaviour:
   UseRigidBodyForMotion: 0
   AutoUpdateKinematicState: 1
   AutoSetKinematicOnDespawn: 1
---- !u!114 &-6599510481314810910
+--- !u!114 &-5563873459847307188
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

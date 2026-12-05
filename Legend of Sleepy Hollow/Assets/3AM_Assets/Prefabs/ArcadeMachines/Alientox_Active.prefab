@@ -16,7 +16,7 @@ GameObject:
   - component: {fileID: -2514687007210574899}
   - component: {fileID: 3102332992053688708}
   - component: {fileID: 6888910156060584304}
-  - component: {fileID: -805811174905635634}
+  - component: {fileID: 6853918228351370639}
   m_Layer: 0
   m_Name: Alientox_Active
   m_TagString: Untagged
@@ -234,7 +234,7 @@ MonoBehaviour:
   UseRigidBodyForMotion: 0
   AutoUpdateKinematicState: 1
   AutoSetKinematicOnDespawn: 1
---- !u!114 &-805811174905635634
+--- !u!114 &6853918228351370639
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

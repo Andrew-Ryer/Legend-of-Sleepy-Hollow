@@ -16,7 +16,7 @@ GameObject:
   - component: {fileID: 7780502173977048213}
   - component: {fileID: -3526699086387796318}
   - component: {fileID: -1120471143771254530}
-  - component: {fileID: 2424603316648605387}
+  - component: {fileID: 6543302151687768991}
   m_Layer: 0
   m_Name: PoliceSquad_Active
   m_TagString: Untagged
@@ -234,7 +234,7 @@ MonoBehaviour:
   UseRigidBodyForMotion: 0
   AutoUpdateKinematicState: 1
   AutoSetKinematicOnDespawn: 1
---- !u!114 &2424603316648605387
+--- !u!114 &6543302151687768991
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
