@@ -245,3 +245,4 @@ MonoBehaviour:
   bounceForce: 7
   verticalMultiplier: 0.15
   horizontalMultiplier: 2.5
+  bumperSound: {fileID: 8300000, guid: 5dc754b499df0f5478e1cec4bcf9f17f, type: 3}
