@@ -107,6 +107,19 @@ Material:
     - _BumpScale: 1
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
+    - _Cloud1Coverage: 0.48
+    - _Cloud1Height: 100
+    - _Cloud1Scale: 180
+    - _Cloud1Softness: 0.08
+    - _Cloud2Coverage: 0.42
+    - _Cloud2Height: 250
+    - _Cloud2Scale: 260
+    - _Cloud2Softness: 0.07
+    - _Cloud3Coverage: 0.36
+    - _Cloud3Height: 500
+    - _Cloud3Scale: 360
+    - _Cloud3Softness: 0.06
+    - _CloudSeed: 1
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -156,6 +169,12 @@ Material:
     - _ZWrite: 1
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _Cloud1Color: {r: 1, g: 1, b: 1, a: 1}
+    - _Cloud1Wind: {r: 0.003, g: 0.001, b: 0, a: 0}
+    - _Cloud2Color: {r: 0.92, g: 0.96, b: 1, a: 1}
+    - _Cloud2Wind: {r: -0.002, g: 0.0015, b: 0, a: 0}
+    - _Cloud3Color: {r: 0.82, g: 0.9, b: 1, a: 1}
+    - _Cloud3Wind: {r: 0.001, g: -0.001, b: 0, a: 0}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _DayHorizonColor: {r: 0.6, g: 0.85, b: 1, a: 1}
     - _DayTopColor: {r: 0.049999982, g: 0.34999996, b: 0.9, a: 1}
