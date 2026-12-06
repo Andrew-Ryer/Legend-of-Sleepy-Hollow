@@ -13661,6 +13661,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Skybox v2
       objectReference: {fileID: 0}
+    - target: {fileID: 2693800394573670113, guid: 8b5b270d93ef5f54a91d6bd68fd96740, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 3428190659850531776, guid: 8b5b270d93ef5f54a91d6bd68fd96740, type: 3}
       propertyPath: m_IsActive
       value: 1
