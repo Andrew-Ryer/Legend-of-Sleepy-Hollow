@@ -26,7 +26,7 @@ RenderSettings:
   m_AmbientIntensity: 1
   m_AmbientMode: 0
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 2100000, guid: 3c58fd8b6ff7419469f0264d8dfff4ca, type: 2}
+  m_SkyboxMaterial: {fileID: 2100000, guid: 9d423724004ee5a4ba3f63ad01f407a3, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -6102,6 +6102,68 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 822909082}
   m_CullTransparentMesh: 1
+--- !u!1 &847667110
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 847667111}
+  - component: {fileID: 847667112}
+  m_Layer: 0
+  m_Name: CloudSpawner
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &847667111
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 847667110}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1777787691}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &847667112
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 847667110}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8908f65da29470347b898f4c266920ab, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CloudSpawner
+  cloudPrefabs:
+  - {fileID: 3080434569182893488, guid: 0e53cb49d534c5f4a847c8f06502bbfe, type: 3}
+  - {fileID: 3080434569182893488, guid: a712213eee895e545b8a10b74f9af64a, type: 3}
+  - {fileID: 3080434569182893488, guid: aa3343aeca8a20542b307728adad3f17, type: 3}
+  - {fileID: 3080434569182893488, guid: ae74937c90baa9f408a80f0884701a35, type: 3}
+  - {fileID: 3080434569182893488, guid: 472d28e58f978b94c85fb879fb57c1a3, type: 3}
+  - {fileID: 3080434569182893488, guid: 4874338ca8248e343a4fa33790f6ba55, type: 3}
+  spawnCenter: {fileID: 847667111}
+  radius: 600
+  minimumCloudSpacing: 25
+  heightRange: {x: 20, y: 45}
+  scaleRange: {x: 4, y: 12}
+  startingAngle: 0
+  maxClouds: 16
+  cloudLifetime: 120
+  driftSpeedRange: {x: 0.2, y: 0.8}
+  orbitSpeedDegreesPerSecond: 0
+  fadeInDuration: 2
 --- !u!1 &856327493
 GameObject:
   m_ObjectHideFlags: 0
@@ -9169,7 +9231,7 @@ PrefabInstance:
     - target: {fileID: 8975785931074963206, guid: 6ed4ef2282cf6de42b30260e8cb295e0, type: 3}
       propertyPath: moon
       value: 
-      objectReference: {fileID: 1344472924}
+      objectReference: {fileID: 0}
     - target: {fileID: 8975785931074963206, guid: 6ed4ef2282cf6de42b30260e8cb295e0, type: 3}
       propertyPath: volume
       value: 
@@ -9182,9 +9244,14 @@ PrefabInstance:
       propertyPath: skyboxMaterial
       value: 
       objectReference: {fileID: 2100000, guid: 3c58fd8b6ff7419469f0264d8dfff4ca, type: 2}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_RemovedComponents:
+    - {fileID: 8975785931074963206, guid: 6ed4ef2282cf6de42b30260e8cb295e0, type: 3}
+    m_RemovedGameObjects:
+    - {fileID: 3573115641708636278, guid: 6ed4ef2282cf6de42b30260e8cb295e0, type: 3}
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 4554614778726105013, guid: 6ed4ef2282cf6de42b30260e8cb295e0, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 847667111}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 3311695901554156599, guid: 6ed4ef2282cf6de42b30260e8cb295e0, type: 3}
       insertIndex: -1
@@ -9201,11 +9268,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.Volume
---- !u!108 &1344472924 stripped
-Light:
-  m_CorrespondingSourceObject: {fileID: 1753363715068515494, guid: 6ed4ef2282cf6de42b30260e8cb295e0, type: 3}
-  m_PrefabInstance: {fileID: 1344472922}
-  m_PrefabAsset: {fileID: 0}
 --- !u!108 &1344472925 stripped
 Light:
   m_CorrespondingSourceObject: {fileID: 4908847140814193208, guid: 6ed4ef2282cf6de42b30260e8cb295e0, type: 3}
@@ -9229,29 +9291,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TimeManager
   timeText: {fileID: 1967151986}
-  sun: {fileID: 1344472925}
-  moon: {fileID: 1344472924}
-  lightIntensityCurve:
-    serializedVersion: 2
-    m_Curve: []
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  maxSunIntensity: 1
-  maxMoonIntensity: 0.5
-  dayAmbientLight: {r: 1, g: 1, b: 1, a: 1}
-  nightAmbientLight: {r: 0.1, g: 0.12, b: 0.2, a: 1}
-  volume: {fileID: 1344472923}
-  skyboxMaterial: {fileID: 2100000, guid: 3c58fd8b6ff7419469f0264d8dfff4ca, type: 2}
-  syncFogToSkybox: 1
-  useSkyboxHorizonColorsForFog: 1
-  dayFogColor: {r: 0.6, g: 0.85, b: 1, a: 1}
-  nightFogColor: {r: 0.02, g: 0.04, b: 0.1, a: 1}
-  dayFogStart: 220
-  dayFogEnd: 520
-  nightFogStart: 100
-  nightFogEnd: 320
-  timeSettings: {fileID: 0}
+  cloudSpawner: {fileID: 847667112}
+  cloudsAtStart: 50
+  secondsBetweenClouds: 8
 --- !u!1 &1392957451
 GameObject:
   m_ObjectHideFlags: 0
@@ -11037,6 +11079,11 @@ Mesh:
       - serializedVersion: 1
         m_IndexStart: 0
         m_IndexCount: 0
+--- !u!4 &1777787691 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4554614778726105013, guid: 6ed4ef2282cf6de42b30260e8cb295e0, type: 3}
+  m_PrefabInstance: {fileID: 1344472922}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1804294506
 GameObject:
   m_ObjectHideFlags: 0
@@ -13709,11 +13756,11 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 1788761177720622481, guid: 8f2fa8429c724bb4d8afcb1242883dfd, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: -41.65
       objectReference: {fileID: 0}
     - target: {fileID: 1788761177720622481, guid: 8f2fa8429c724bb4d8afcb1242883dfd, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1
+      value: 25.71
       objectReference: {fileID: 0}
     - target: {fileID: 1788761177720622481, guid: 8f2fa8429c724bb4d8afcb1242883dfd, type: 3}
       propertyPath: m_LocalPosition.z
@@ -13769,7 +13816,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5694045065026413945, guid: 8f2fa8429c724bb4d8afcb1242883dfd, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 5694045065026413945, guid: 8f2fa8429c724bb4d8afcb1242883dfd, type: 3}
       propertyPath: m_TagString
