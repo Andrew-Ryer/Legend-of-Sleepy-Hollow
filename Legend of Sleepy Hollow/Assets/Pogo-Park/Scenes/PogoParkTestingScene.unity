@@ -13600,6 +13600,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 2029750614131618561, guid: 8f2fa8429c724bb4d8afcb1242883dfd, type: 3}
+      propertyPath: m_Color.b
+      value: 0.015686275
+      objectReference: {fileID: 0}
+    - target: {fileID: 2029750614131618561, guid: 8f2fa8429c724bb4d8afcb1242883dfd, type: 3}
+      propertyPath: m_Color.g
+      value: 0.92156863
+      objectReference: {fileID: 0}
+    - target: {fileID: 2029750614131618561, guid: 8f2fa8429c724bb4d8afcb1242883dfd, type: 3}
+      propertyPath: m_Color.r
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 4544900337782000816, guid: 8f2fa8429c724bb4d8afcb1242883dfd, type: 3}
       propertyPath: m_InScenePlaced
       value: 1
