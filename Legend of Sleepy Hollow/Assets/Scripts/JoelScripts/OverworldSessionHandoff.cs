@@ -15,7 +15,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-public sealed class OverworldSessionHandoff : MonoBehaviour
+public sealed partial class OverworldSessionHandoff : MonoBehaviour
 {
     public enum SessionDriver { NetworkManager, SessionManager, Maze, Basic, Buttons }
 
@@ -53,9 +53,10 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
     public static event Action<SessionManager.SessionChangedArgs> StateChanged;
     public NetworkManager Manager => _manager;
     public bool IsTravelling => _preparing != null || _pending != null;
-    public bool IsStarting => _configuring || _manager != null && _manager.IsListening && !_manager.IsConnectedClient;
+    public bool IsStarting => _configuring || _recovering || _ending ||
+        _manager != null && _manager.IsListening && !_manager.IsConnectedClient;
     public string RelayJoinCode => _manager != null && _manager.IsHost && _manager.IsConnectedClient
-        ? _relayJoinCode : null;
+        ? _room?.Code : null;
     public SessionManager.SessionChangedArgs State => new()
     {
         status = IsTravelling ? "Travelling..." : _status ?? (IsStarting ? "Connecting..." :
@@ -114,6 +115,8 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
         Local = this;
         DontDestroyOnLoad(gameObject);
         SceneManager.sceneLoaded += HandleSceneLoaded;
+        PlayerRoster.PlayerRosterUpdated += CacheRoster;
+        PlayerRoster.CabinProgressChanged += CacheCompletedCabins;
     }
 
     void Start()
@@ -128,6 +131,8 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
     void OnDestroy()
     {
         if (Local != this) return;
+        PlayerRoster.PlayerRosterUpdated -= CacheRoster;
+        PlayerRoster.CabinProgressChanged -= CacheCompletedCabins;
         Unbind();
         SceneManager.sceneLoaded -= HandleSceneLoaded;
         Local = null;
@@ -245,7 +250,22 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
             return;
         }
         if (request.Payload != null && request.Payload.Length == 16)
-            _connectionIdentities[request.ClientNetworkId] = new Guid(request.Payload);
+        {
+            Guid identity = new(request.Payload);
+            if (_room != null && _connectionIdentities.ContainsValue(identity))
+            {
+                response.Approved = false;
+                response.Reason = "This player is already connected.";
+                return;
+            }
+            _connectionIdentities[request.ClientNetworkId] = identity;
+        }
+        else if (_room != null)
+        {
+            response.Approved = false;
+            response.Reason = "This player is using an incompatible game build.";
+            return;
+        }
         if (_nativeApproval != null)
         {
             _nativeApproval(request, response);
@@ -277,6 +297,10 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
         }
         if (previous != identity) _playerIdentities.Remove(previous);
         _playerIdentities[identity] = playerId;
+        if (_room == null) return;
+        if (previous != identity) _joinOrder.Remove(previous);
+        if (!_joinOrder.Contains(identity)) _joinOrder.Add(identity);
+        _checkpointDirty = true;
     }
 
     public void RestoreRoster(PlayerRoster roster)
@@ -305,8 +329,18 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
 
     void HandleConnected(ulong clientId)
     {
+        if (_room != null && _manager.IsServer)
+        {
+            _checkpointDirty = true;
+            if (_connectionIdentities.TryGetValue(clientId, out Guid identity)) _returning.Remove(identity);
+            if (clientId == _manager.LocalClientId && _returning.Count > 0) _returnDeadline = Now + 20;
+        }
         if (clientId == _manager.LocalClientId)
         {
+            _recoveryDeadline = 0;
+            _retriedVersion = 0;
+            _recoveryError = null;
+            _recovering = false;
             _joining = false;
             _status = null;
         }
@@ -315,7 +349,7 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
 
     void HandleDisconnected(ulong clientId)
     {
-        _connectionIdentities.Remove(clientId);
+        if (_connectionIdentities.Remove(clientId)) _checkpointDirty = true;
         if (_manager.IsServer && _waiting.Remove(clientId)) StopWhenReady();
         PublishState();
     }
@@ -323,7 +357,7 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
     public void Travel(string scene)
     {
         if (_manager == null || !_manager.IsConnectedClient || _manager.ShutdownInProgress ||
-            IsTravelling || !Handles(scene)) return;
+            IsTravelling || IsRecoveryBlocking || !Handles(scene)) return;
         if (_manager.IsServer) BeginTravel(scene);
         else if (!PlayerRoster.InOverworld && scene == PlayerRoster.OverworldScene)
             SendSignal(NetworkManager.ServerClientId, Request);
@@ -335,7 +369,8 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
 
     async void BeginTravel(string scene)
     {
-        if (!_manager.IsServer || _manager.ShutdownInProgress || IsTravelling || !IsAuthorizedDestination(scene)) return;
+        if (!_manager.IsServer || _manager.ShutdownInProgress || IsTravelling || IsRecoveryBlocking ||
+            !IsAuthorizedDestination(scene)) return;
         if (!Loader.CanLoad(scene))
         {
             FailTravel(scene, $"Cannot load {scene}.");
@@ -349,10 +384,12 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
             // Preserve the live session until the replacement allocation and code are ready.
             _preparing = state;
             PublishState();
+            string step = "Signing in to Unity Authentication (player-auth.services.api.unity.com)";
             try
             {
                 await SignInToRelay();
                 if (this == null || _preparing != state) return;
+                step = "Preparing Relay travel (relay-allocations.services.api.unity.com)";
                 var nextRelay = await AllocateRelay();
                 if (this == null || _preparing != state) return;
                 _nextRelayData = nextRelay.data;
@@ -363,7 +400,7 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
                 if (this != null && _preparing == state)
                 {
                     _preparing = null;
-                    FailTravel(scene, $"Could not prepare Relay travel: {error.Message}");
+                    FailTravel(scene, RelaySessionRoom.Failure(step, error));
                 }
                 return;
             }
@@ -401,6 +438,7 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
     {
         yield return new WaitForSecondsRealtime(12);
         if (_manager != owner || _pending != state || _committed || !owner.IsListening || owner.ShutdownInProgress) yield break;
+        if (_committing) yield break;
 
         foreach (ulong clientId in owner.ConnectedClientsIds)
             if (clientId != owner.LocalClientId) SendSignal(clientId, Cancel, state.id);
@@ -435,31 +473,40 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
             return;
         }
 
+        if (_room != null)
+        {
+            if (!_roomBusy) CommitRelayTravel();
+            return;
+        }
+        CommitPreparedTravel(null);
+    }
+
+    void CommitPreparedTravel(RelaySessionRoom.Route route)
+    {
         // Snapshot after Ready so score writes up to the end of the old session survive.
         if (PlayerRoster.Local != null)
         {
             _players = PlayerRoster.Local.Snapshot();
             _completed = PlayerRoster.Local.CompletedScenes();
         }
-        if (PlayerRoster.InOverworld) _cabin = _pending.scene;
-        else if (!string.IsNullOrEmpty(_cabin))
-        {
-            if (Array.IndexOf(_completed, _cabin) < 0)
-            {
-                Array.Resize(ref _completed, _completed.Length + 1);
-                _completed[^1] = _cabin;
-            }
-            _cabin = null;
-        }
+        if (route == null) AdvanceCabin(_pending.scene);
+        else ApplyRoute(route);
         _committed = true;
+        if (_manager.ConnectedClientsIds.Count == 1)
+        {
+            _manager.Shutdown();
+            return;
+        }
+        using var message = route == null ? SignalMessage(Commit, _pending.id) : JsonMessage(CommitSnapshotMessage,
+            new CommitSnapshot { id = _pending.id, route = route, players = _players });
+        NetworkDelivery delivery = route == null ? NetworkDelivery.ReliableSequenced : NetworkDelivery.ReliableFragmentedSequenced;
         foreach (ulong clientId in _manager.ConnectedClientsIds)
         {
             if (clientId == _manager.LocalClientId) continue;
             _waiting.Add(clientId);
-            SendSignal(clientId, Commit, _pending.id);
+            _manager.CustomMessagingManager.SendNamedMessage(MessageName, clientId, message, delivery);
         }
-        if (_waiting.Count == 0) _manager.Shutdown();
-        else StartCoroutine(FinishCommittedTravel(_manager, _pending));
+        StartCoroutine(FinishCommittedTravel(_manager, _pending));
     }
 
     IEnumerator FinishCommittedTravel(NetworkManager owner, TravelState state)
@@ -472,29 +519,33 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
 
     void HandleStopped(bool wasHost)
     {
-        if (_quitting) return;
+        // StartClient/StartHost can synchronously shut down before returning false.
+        // ConfigureAndStart reports that failure and owns the single retry.
+        if (_quitting || _configuring) return;
         if (_committed)
         {
             if (!_loading) StartCoroutine(LoadDestination());
         }
+        else if (!wasHost && !_explicitStop && CanRecover)
+        {
+            ClearNativeLeg();
+            // Netcode supplies a disconnect reason for transport loss too. The
+            // private room, not this diagnostic string, records an explicit end.
+            if (!_recovering || Now < _recoveryDeadline)
+                BeginRecovery(_joining ? _status : _manager.DisconnectReason);
+            else FailRecovery(_status ?? "No replacement host could be reached.");
+        }
         else
         {
-            _preparing = null;
-            _pending = null;
-            _waiting.Clear();
-            _nextRelayData = null;
-            _relayJoinCode = null;
-            _connectionIdentities.Clear();
-            if (wasHost)
-            {
-                _players = null;
-                _completed = Array.Empty<string>();
-                _cabin = null;
-                _playerIdentities.Clear();
-            }
-            if (!string.IsNullOrEmpty(_manager.DisconnectReason)) _status = _manager.DisconnectReason;
-            else if (_joining) _status ??= "Could not connect to the host.";
+            string reason = _manager.DisconnectReason;
+            if (!string.IsNullOrEmpty(reason)) _status = reason;
+            else if (_joining) _status ??= _room == null ? "Could not connect to the host."
+                : "Relay allocation joined, but the DTLS game connection to the host failed. Check UDP access and the Player log.";
             _joining = false;
+            ClearNativeLeg();
+            bool closeRoom = wasHost && _explicitStop && _ownsRoom;
+            ReleaseRoom(closeRoom, preserveRoute: wasHost && !closeRoom);
+            ClearPartyState();
         }
         PublishState();
     }
@@ -529,8 +580,25 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
         _waiting.Clear();
         _committed = false;
         _loading = false;
+        if (relay.HasValue && !_ownsRoom)
+        {
+            ReleaseRoom(false, preserveRoute: true);
+            ClearPartyState();
+            PublishState();
+            yield break;
+        }
         // UTP retries connection requests while the host is still loading; do not rejoin the allocation.
         ConfigureAndStart(_host, !string.IsNullOrEmpty(code), code, relay);
+    }
+
+    void ClearNativeLeg()
+    {
+        _preparing = null;
+        _pending = null;
+        _waiting.Clear();
+        _nextRelayData = null;
+        _relayJoinCode = null;
+        _connectionIdentities.Clear();
     }
 
     public void StartDebugSession(bool host, bool useRelay, string joinCode)
@@ -539,34 +607,73 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
         string code = host || !useRelay ? null : joinCode?.Trim().ToUpperInvariant();
         if (useRelay && !host && string.IsNullOrEmpty(code))
         {
-            _status = "Enter the host's Relay join code.";
+            _status = "Enter the host's session code.";
             PublishState();
             return;
         }
         _directConnection = _transport.ConnectionData;
+        _explicitStop = false;
         ConfigureAndStart(host, useRelay, code);
     }
 
     async void ConfigureAndStart(bool host, bool useRelay, string code, RelayServerData? relay = null)
     {
         NetworkManager owner = _manager;
-        _status = null;
+        string step = "Starting the native game connection";
+        if (!_recovering) _status = null;
         _configuring = true;
         PublishState();
         try
         {
-            if (useRelay && !relay.HasValue)
+            if (useRelay)
             {
+                step = "Initializing Unity Gaming Services";
+                if (UnityServices.State != ServicesInitializationState.Initialized)
+                    await UnityServices.InitializeAsync();
+                if (!CanStart(owner)) return;
+                step = "Signing in to Unity Authentication (player-auth.services.api.unity.com)";
                 await SignInToRelay();
                 if (!CanStart(owner)) return;
-                if (host)
+
+                if (_room == null)
                 {
-                    var allocation = await AllocateRelay();
-                    relay = allocation.data;
-                    code = allocation.code;
+                    if (host)
+                    {
+                        step = "Creating a Relay allocation (relay-allocations.services.api.unity.com)";
+                        var allocation = await AllocateRelay();
+                        if (!CanStart(owner)) return;
+                        relay = allocation.data;
+                        code = allocation.code;
+                        ApplyRoute(NewRoute(SceneManager.GetActiveScene().name, code));
+                        step = "Creating a private Lobby (lobby.services.api.unity.com)";
+                        RelaySessionRoom room = await RelaySessionRoom.Create(_identity.ToString("N"),
+                            RelayMaxConnections + 1, _route);
+                        if (!CanStart(owner)) { LeaveRoom(room, true); return; }
+                        AdoptRoom(room, true);
+                    }
+                    else
+                    {
+                        step = "Joining the private Lobby (lobby.services.api.unity.com)";
+                        var joined = await RelaySessionRoom.Join(_identity.ToString("N"), code, false);
+                        if (!CanStart(owner)) { LeaveRoom(joined.room); return; }
+                        AdoptRoom(joined.room, false);
+                        if (joined.route == null || joined.route.ended)
+                            throw new InvalidOperationException("The host has ended this session.");
+                        RelaySessionRoom.Route route = await FollowReplacement(joined.route);
+                        if (!CanStart(owner)) return;
+                        ApplyRoute(route);
+                        code = route.relay;
+                        if (route.scene != SceneManager.GetActiveScene().name)
+                        {
+                            ReconnectNative(route, false);
+                            return;
+                        }
+                    }
                 }
-                else
+
+                if (!host)
                 {
+                    step = "Joining the Relay allocation (relay-allocations.services.api.unity.com)";
                     var allocation = await RelayService.Instance.JoinAllocationAsync(code);
                     relay = AllocationUtils.ToRelayServerData(allocation, RelayProtocol);
                 }
@@ -577,21 +684,19 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
             else _transport.SetConnectionData(_directConnection.Address, _directConnection.Port, "0.0.0.0");
             _relayJoinCode = code;
             _joining = !host;
+            if (useRelay && !host) StartCoroutine(LimitRelayConnect(owner, code));
+            step = useRelay ? "Starting the Relay DTLS game connection" : "Starting the direct game connection";
             string nativeStatus = StartNativeSession(host);
             if (!owner.IsListening)
             {
-                _joining = false;
-                _relayJoinCode = null;
-                ReportFailure(_status ?? nativeStatus ?? (host ? "Could not start host." : "Could not start client."));
+                StartFailed(_status ?? nativeStatus ?? (host ? "Could not start host." : "Could not start client."), host);
             }
         }
         catch (Exception error)
         {
             if (this != null && !_cancelStarting && _manager == owner)
             {
-                _joining = false;
-                _relayJoinCode = null;
-                ReportFailure($"{(useRelay ? "Relay" : "Connection")} start failed: {error.Message}");
+                StartFailed(RelaySessionRoom.Failure(step, error), host);
             }
         }
         finally
@@ -599,7 +704,12 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
             if (this != null)
             {
                 _configuring = false;
-                if (_cancelStarting) _status = null;
+                if (_cancelStarting)
+                {
+                    _status = null;
+                    ReleaseRoom(false);
+                    ClearPartyState();
+                }
                 _cancelStarting = false;
                 PublishState();
             }
@@ -611,9 +721,7 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
 
     static async Task SignInToRelay()
     {
-        if (UnityServices.State != ServicesInitializationState.Initialized)
-            await UnityServices.InitializeAsync();
-        if (!AuthenticationService.Instance.IsSignedIn)
+        if (!AuthenticationService.Instance.IsAuthorized)
             await AuthenticationService.Instance.SignInAnonymouslyAsync();
     }
 
@@ -651,12 +759,24 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
 
     public void Disconnect()
     {
-        if (IsTravelling || _manager == null) return;
-        if (_configuring)
+        if (IsTravelling || _manager == null || _ending) return;
+        _explicitStop = true;
+        if (_recovering)
+        {
+            _recovering = false;
+            _cancelStarting = _configuring;
+            _joining = false;
+            _status = null;
+            if (_manager.IsListening) _manager.Shutdown();
+            ReleaseRoom(false);
+            ClearPartyState();
+        }
+        else if (_configuring)
         {
             _cancelStarting = true;
             _status = "Cancelling...";
         }
+        else if (_manager.IsListening && _manager.IsServer && _room != null) EndRelaySession();
         else if (_manager.IsListening)
         {
             _joining = false;
@@ -667,7 +787,7 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
     }
 
     void HandleTransportFailure() => ReportFailure(string.IsNullOrEmpty(_relayJoinCode)
-        ? "Connection failed." : "Relay connection failed.");
+        ? "Connection failed." : "Relay DTLS transport failed. Check UDP access to the Relay endpoint and the Player log.");
 
     void ReportFailure(string status)
     {
@@ -702,7 +822,29 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
             PrepareLocal(state);
             SendSignal(sender, Ready, state.id);
         }
-        else if ((kind == Cancel || kind == Commit) && _pending != null && !_committed && reader.TryBeginRead(sizeof(int)))
+        else if (kind == CheckpointMessage && _room != null)
+        {
+            reader.ReadValueSafe(out string json);
+            AcceptCheckpoint(JsonUtility.FromJson<PartyCheckpoint>(json));
+        }
+        else if (kind == CommitSnapshotMessage && _pending != null && !_committed && _room != null)
+        {
+            reader.ReadValueSafe(out string json);
+            CommitSnapshot snapshot = JsonUtility.FromJson<CommitSnapshot>(json);
+            if (snapshot == null || snapshot.id != _pending.id || snapshot.route?.scene != _pending.scene) return;
+            _players = snapshot.players;
+            ApplyRoute(snapshot.route);
+            _committed = true;
+            _manager.Shutdown();
+        }
+        else if (kind == EndSessionMessage && _room != null)
+        {
+            _explicitStop = true;
+            _status = "The host ended the session.";
+            _manager.Shutdown();
+        }
+        else if ((kind == Cancel || kind == Commit && _room == null) && _pending != null &&
+            !_committed && reader.TryBeginRead(sizeof(int)))
         {
             reader.ReadValueSafe(out int id);
             if (id != _pending.id) return;
@@ -721,10 +863,16 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
 
     void SendSignal(ulong recipient, byte kind, int id = 0)
     {
-        using var writer = new FastBufferWriter(sizeof(byte) + sizeof(int), Allocator.Temp);
+        using var writer = SignalMessage(kind, id);
+        _manager.CustomMessagingManager.SendNamedMessage(MessageName, recipient, writer, NetworkDelivery.ReliableSequenced);
+    }
+
+    static FastBufferWriter SignalMessage(byte kind, int id)
+    {
+        var writer = new FastBufferWriter(sizeof(byte) + sizeof(int), Allocator.Temp);
         writer.WriteValueSafe(kind);
         if (kind != Request) writer.WriteValueSafe(id);
-        _manager.CustomMessagingManager.SendNamedMessage(MessageName, recipient, writer, NetworkDelivery.ReliableSequenced);
+        return writer;
     }
 
     void PublishState() => StateChanged?.Invoke(State);

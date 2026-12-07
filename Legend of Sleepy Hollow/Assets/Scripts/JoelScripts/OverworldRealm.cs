@@ -36,6 +36,10 @@ public sealed class OverworldRealm : MonoBehaviour
 
     public static GameTeam LocalTeam { get; private set; }
     public static OverworldRealm Local { get; private set; }
+    internal TMP_FontAsset UiFont => _realmTitle.font;
+
+    internal Theme ThemeFor(GameTeam team) => team == GameTeam.Ghost ? _ghost : _mortal;
+
     public Transform ActiveArea
     {
         get
@@ -98,7 +102,7 @@ public sealed class OverworldRealm : MonoBehaviour
         _applied = true;
         LocalTeam = team;
         bool ghost = team == GameTeam.Ghost;
-        Theme theme = ghost ? _ghost : _mortal;
+        Theme theme = ThemeFor(team);
         _mortal.mainLight.enabled = !ghost;
         _ghost.mainLight.enabled = ghost;
         foreach (Image panel in _panels)

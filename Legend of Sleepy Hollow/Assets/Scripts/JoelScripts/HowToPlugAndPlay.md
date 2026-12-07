@@ -3,12 +3,14 @@
 ## 1. Start a session
 
 1. Open `Assets/Scenes/OverworldJ.unity` and press Play.
-2. To play across computers, host with Relay, then share the join code from the corner panel. The other players enter it in their corner panel and join. Use the same build on each computer.
+2. To play across computers, host with Relay, then share the private room code from the corner panel. The other players enter it in their corner panel and join. Use the same build on each computer.
 3. To test on one computer, use the direct host and join controls. You can also open a supported minigame scene directly and use the same corner panel.
 
-Relay uses the Unity Cloud project linked in Project Settings. If hosting reports a service or permissions error, check that Relay and anonymous Authentication are available for that project.
+Relay uses the Unity Cloud project linked in Project Settings. That project needs Lobby, Relay, and anonymous Authentication. If a join reports an SSL failure, check the Player log for the failing service, then check that computer's clock, trusted certificates, and proxy or VPN. The game does not bypass certificate validation.
 
-In the overworld, each player enters a cabin and casts a vote. The cabin with the most votes opens once everyone has voted. Play ends when every cabin is completed.
+If a Relay host drops unexpectedly, the oldest connected guest takes over. Other guests reconnect to the replacement room automatically. A minigame in progress restarts; roster points and completed cabins stay. Use the replacement host's new room code for anyone joining after the recovery.
+
+In the overworld, each player enters a cabin and casts a vote. Ties are picked randomly from the cabins with the most votes. Once everyone is ready, a three-second countdown starts before travel. Play ends when every cabin is completed.
 
 ### Already have your own Unity Netcode connection?
 

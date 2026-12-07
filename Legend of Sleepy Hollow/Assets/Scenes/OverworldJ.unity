@@ -16361,7 +16361,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "WASD: Move \xB7 Tab: Scores\nHost: reach a cabin's back"
+  m_text: "WASD: Move \xB7 Tab: Scores\nEnter a cabin to vote"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 6f292ccc504db9c3bac0e6b13ec997c2, type: 2}
   m_sharedMaterial: {fileID: 278954626572847898, guid: 6f292ccc504db9c3bac0e6b13ec997c2, type: 2}
@@ -39866,7 +39866,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &1704127455
 RectTransform:
   m_ObjectHideFlags: 0
@@ -39883,11 +39883,11 @@ RectTransform:
   - {fileID: 645096821}
   m_Father: {fileID: 1606651510}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 1, y: 0}
-  m_AnchorMax: {x: 1, y: 0}
-  m_AnchoredPosition: {x: -24, y: 24}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 24, y: 184}
   m_SizeDelta: {x: 340, y: 100}
-  m_Pivot: {x: 1, y: 0}
+  m_Pivot: {x: 0, y: 0}
 --- !u!114 &1704127456
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -84,9 +84,26 @@ public class PlayerRoster : NetworkBehaviour
         }
     }
 
+    struct CabinDecision : INetworkSerializable, IEquatable<CabinDecision>
+    {
+        public FixedString64Bytes Cabin;
+        // Zero with a cabin means the countdown finished and the handoff may run.
+        public double TravelAt;
+
+        public bool Equals(CabinDecision other) => Cabin.Equals(other.Cabin) && TravelAt == other.TravelAt;
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref Cabin);
+            serializer.SerializeValue(ref TravelAt);
+        }
+    }
+
     readonly NetworkList<CabinBallot> _cabinVotes = new();
-    readonly NetworkVariable<FixedString64Bytes> _winningCabin = new();
+    readonly NetworkVariable<CabinDecision> _cabinDecision = new();
     readonly NetworkVariable<uint> _cabinVoteRound = new();
+    const int CabinCountdownDuration = 3;
+    bool _cabinVotesDirty;
     internal static event Action CabinVotesChanged;
 
     void HandleCabinVotesChanged(NetworkListEvent<CabinBallot> change) => CabinVotesChanged?.Invoke();
@@ -106,14 +123,27 @@ public class PlayerRoster : NetworkBehaviour
         return -1;
     }
 
-    bool CabinVoteOpen => IsSpawned && InOverworld && _winningCabin.Value.IsEmpty &&
-        OverworldSessionHandoff.Local != null && !OverworldSessionHandoff.Local.IsTravelling;
+    static bool CabinVotingAvailable(OverworldSessionHandoff handoff) =>
+        handoff != null && !handoff.IsTravelling && !handoff.IsRecoveryBlocking;
 
-    internal CabinMinigame LocalVotingCabin()
+    bool CabinVoteOpen => IsSpawned && InOverworld && _cabinDecision.Value.Cabin.IsEmpty &&
+        CabinVotingAvailable(OverworldSessionHandoff.Local);
+
+    internal int CabinCountdownSeconds
     {
-        if (!CabinVoteOpen) return null;
+        get
+        {
+            double travelAt = _cabinDecision.Value.TravelAt;
+            if (!IsSpawned || travelAt == 0) return 0;
+            return Math.Clamp((int)Math.Ceiling(travelAt - NetworkManager.ServerTime.Time), 0, CabinCountdownDuration);
+        }
+    }
+
+    internal CabinMinigame LocalVotingCabin(out bool voted)
+    {
+        voted = IsSpawned && FindVote(NetworkManager.LocalClientId) >= 0;
+        if (voted || !CabinVoteOpen) return null;
         ulong clientId = NetworkManager.LocalClientId;
-        if (FindVote(clientId) >= 0) return null;
         NetworkObject mine = NetworkManager.LocalClient?.PlayerObject;
         PlayerRosterEntry? seat = FindByClientId(clientId);
         return mine != null && mine.IsSpawned && mine.IsOwner && seat.HasValue
@@ -123,7 +153,7 @@ public class PlayerRoster : NetworkBehaviour
 
     internal void VoteForCabin(CabinMinigame cabin)
     {
-        if (cabin != null && LocalVotingCabin() == cabin)
+        if (cabin != null && LocalVotingCabin(out _) == cabin)
             CastCabinVoteRpc(cabin.SceneKey, _cabinVoteRound.Value);
     }
 
@@ -142,41 +172,95 @@ public class PlayerRoster : NetworkBehaviour
             return;
 
         _cabinVotes.Add(new CabinBallot { Voter = voter, Cabin = cabin });
-        ResolveCabinVote();
+        _cabinVotesDirty = true;
     }
 
-    void ResolveCabinVote(ulong departingClient = UnclaimedClientId)
+    void Update()
     {
-        if (!CabinVoteOpen || _cabinVotes.Count == 0 || NetworkManager.ShutdownInProgress) return;
-        foreach (ulong clientId in NetworkManager.ConnectedClientsIds)
-            if (clientId != departingClient && FindVote(clientId) < 0) return;
+        if (!IsSpawned || !IsServer || NetworkManager.ShutdownInProgress) return;
+        CabinDecision decision = _cabinDecision.Value;
+        bool countingDown = decision.TravelAt != 0;
+        if (!countingDown && (!_cabinVotesDirty || !decision.Cabin.IsEmpty)) return;
+        if (!InOverworld) return;
 
+        OverworldSessionHandoff handoff = OverworldSessionHandoff.Local;
+        if (!CabinVotingAvailable(handoff))
+        {
+            if (countingDown) _cabinDecision.Value = default;
+            _cabinVotesDirty = true;
+            return;
+        }
+
+        // Approved peers can start synchronizing before the connection event arrives.
+        // The server removes departing peers' ballots in the connection event.
+        if (_cabinVotes.Count == 0 || _cabinVotes.Count != NetworkManager.ConnectedClientsIds.Count)
+        {
+            if (countingDown) _cabinDecision.Value = default;
+            _cabinVotesDirty = false;
+            return;
+        }
+
+        double now = NetworkManager.ServerTime.Time;
+        if (_cabinVotesDirty)
+        {
+            _cabinVotesDirty = false;
+            FixedString64Bytes winner = PickWinningCabin();
+            if (!winner.Equals(decision.Cabin))
+            {
+                decision = new CabinDecision
+                {
+                    Cabin = winner,
+                    TravelAt = now + CabinCountdownDuration,
+                };
+                _cabinDecision.Value = decision;
+            }
+        }
+
+        if (now < decision.TravelAt) return;
+        decision.TravelAt = 0;
+        _cabinDecision.Value = decision;
+        handoff.Travel(decision.Cabin.ToString());
+    }
+
+    FixedString64Bytes PickWinningCabin()
+    {
         FixedString64Bytes winner = default;
         int mostVotes = 0;
+        int tied = 0;
         for (int i = 0; i < _cabinVotes.Count; i++)
         {
             FixedString64Bytes cabin = _cabinVotes[i].Cabin;
-            int votes = CountCabinVotes(cabin);
-            // Stable ordinal scene-name order breaks ties; the host has one vote.
-            if (votes < mostVotes || votes == mostVotes && cabin.CompareTo(winner) >= 0) continue;
-            winner = cabin;
-            mostVotes = votes;
-        }
+            int first = 0;
+            while (first < i && !_cabinVotes[first].Cabin.Equals(cabin)) first++;
+            if (first != i) continue;
 
-        _winningCabin.Value = winner;
-        OverworldSessionHandoff.Local.Travel(winner.ToString());
+            int votes = CountCabinVotes(cabin);
+            if (votes > mostVotes)
+            {
+                winner = cabin;
+                mostVotes = votes;
+                tied = 1;
+            }
+            // Give each distinct cabin at the highest count an equal chance.
+            else if (votes == mostVotes && UnityEngine.Random.Range(0, ++tied) == 0)
+                winner = cabin;
+        }
+        return winner;
     }
 
-    internal bool CanTravelToVotedCabin(string scene) =>
-        IsServer && IsSpawned && InOverworld && !_winningCabin.Value.IsEmpty &&
-        _winningCabin.Value.Equals(scene) && !HasCompletedCabin(scene);
+    internal bool CanTravelToVotedCabin(string scene)
+    {
+        CabinDecision decision = _cabinDecision.Value;
+        return IsServer && IsSpawned && InOverworld && decision.TravelAt == 0 &&
+            !decision.Cabin.IsEmpty && decision.Cabin.Equals(scene) && !HasCompletedCabin(scene);
+    }
 
     internal void CancelVotedCabinTravel(string scene)
     {
         if (!CanTravelToVotedCabin(scene)) return;
         _cabinVotes.Clear();
         _cabinVoteRound.Value++;
-        _winningCabin.Value = default;
+        _cabinDecision.Value = default;
     }
 
     // Fires on every machine when the session's scene trip is over, including a
@@ -339,6 +423,7 @@ public class PlayerRoster : NetworkBehaviour
         _completedCabins.OnListChanged += HandleCabinProgressChanged;
         _cabinVotes.OnListChanged += HandleCabinVotesChanged;
         _tripUnderway = false;
+        _cabinVotesDirty = false;
         _hasLanded = false;
 
         // Connections keep being claimed and released even while the session is
@@ -377,12 +462,13 @@ public class PlayerRoster : NetworkBehaviour
             case ConnectionEvent.ClientConnected:
                 if (!EnsureEntry(eventData.ClientId))
                     NetworkManager.DisconnectClient(eventData.ClientId, "No player color is available.");
+                _cabinVotesDirty = true;
                 break;
             case ConnectionEvent.ClientDisconnected:
                 ServerReleaseEntry(eventData.ClientId);
                 int vote = FindVote(eventData.ClientId);
                 if (vote >= 0) _cabinVotes.RemoveAt(vote);
-                ResolveCabinVote(eventData.ClientId);
+                _cabinVotesDirty = true;
                 break;
         }
     }
@@ -479,6 +565,7 @@ public class PlayerRoster : NetworkBehaviour
         {
             PlayerRosterEntry candidate = current[i];
             if (candidate.ClientId != UnclaimedClientId || preferredId >= 0 && candidate.PlayerId != preferredId) continue;
+            if (handoff != null && !handoff.CanClaimPlayerId(clientId, candidate.PlayerId)) continue;
             if (!(candidate.Team == GameTeam.Mortal && mortalAvailable) &&
                 !(candidate.Team == GameTeam.Ghost && ghostAvailable)) continue;
             seat = i;
