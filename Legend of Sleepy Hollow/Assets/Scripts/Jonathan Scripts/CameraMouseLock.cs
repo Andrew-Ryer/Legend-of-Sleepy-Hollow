@@ -1,27 +1,30 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 public class CameraMouseLock : MonoBehaviour
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
     }
 
-    // Update is called once per frame
-    void Update()
+    // Let the UI input module update its pointer target before relocking.
+    void LateUpdate()
     {
         if (Keyboard.current != null &&
             Keyboard.current.escapeKey.wasPressedThisFrame)
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+            return;
         }
 
-        if (Mouse.current != null &&
-            Mouse.current.leftButton.wasPressedThisFrame)
+        Mouse mouse = Mouse.current;
+        if (Cursor.lockState != CursorLockMode.Locked &&
+            mouse != null && mouse.leftButton.wasPressedThisFrame &&
+            (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject(mouse.deviceId)))
         {
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;

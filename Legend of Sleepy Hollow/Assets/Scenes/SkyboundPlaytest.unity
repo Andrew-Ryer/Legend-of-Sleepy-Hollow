@@ -4145,7 +4145,7 @@ MonoBehaviour:
   bounceForce: 25
   verticalMultiplier: 1.2
   horizontalMultiplier: 2
-  bounceSound: {fileID: 0}
+  bounceSound: {fileID: 8300000, guid: 1ab432f8eeed9964784a684189a6961b, type: 3}
   rareSound: {fileID: 0}
 --- !u!65 &317498007
 BoxCollider:
@@ -7328,7 +7328,7 @@ MonoBehaviour:
   bounceForce: 10
   verticalMultiplier: 1.2
   horizontalMultiplier: 2
-  bounceSound: {fileID: 0}
+  bounceSound: {fileID: 8300000, guid: 1ab432f8eeed9964784a684189a6961b, type: 3}
   rareSound: {fileID: 0}
 --- !u!65 &521794276
 BoxCollider:
@@ -8374,7 +8374,7 @@ MonoBehaviour:
   bounceForce: 12
   verticalMultiplier: 1.2
   horizontalMultiplier: 2
-  bounceSound: {fileID: 0}
+  bounceSound: {fileID: 8300000, guid: 1ab432f8eeed9964784a684189a6961b, type: 3}
   rareSound: {fileID: 0}
 --- !u!64 &819735903
 MeshCollider:
@@ -12593,7 +12593,7 @@ MonoBehaviour:
   bounceForce: 10
   verticalMultiplier: 1.2
   horizontalMultiplier: 2
-  bounceSound: {fileID: 0}
+  bounceSound: {fileID: 8300000, guid: 1ab432f8eeed9964784a684189a6961b, type: 3}
   rareSound: {fileID: 0}
 --- !u!65 &1296092641
 BoxCollider:
@@ -19711,7 +19711,7 @@ MonoBehaviour:
   bounceForce: 10
   verticalMultiplier: 1.2
   horizontalMultiplier: 2
-  bounceSound: {fileID: 0}
+  bounceSound: {fileID: 8300000, guid: 1ab432f8eeed9964784a684189a6961b, type: 3}
   rareSound: {fileID: 0}
 --- !u!65 &2135245929
 BoxCollider:

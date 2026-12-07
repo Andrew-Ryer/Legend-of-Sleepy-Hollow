@@ -1,16 +1,21 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Text;
+using System.Threading.Tasks;
 using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
+using Unity.Networking.Transport.Relay;
+using Unity.Services.Authentication;
+using Unity.Services.Core;
+using Unity.Services.Relay;
+using Unity.Services.Relay.Models;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-public sealed class OverworldSessionHandoff : MonoBehaviour
+public sealed partial class OverworldSessionHandoff : MonoBehaviour
 {
     public enum SessionDriver { NetworkManager, SessionManager, Maze, Basic, Buttons }
 
@@ -27,10 +32,9 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
     [Serializable]
     sealed class TravelState
     {
+        public int id;
         public string scene;
-        public string cabin;
-        public PlayerRosterEntry[] players;
-        public string[] completed;
+        public string relayJoinCode;
     }
 
     [SerializeField] Destination[] _destinations;
@@ -41,23 +45,34 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
     const byte Prepare = 0;
     const byte Ready = 1;
     const byte Request = 2;
+    const byte Cancel = 3;
+    const byte Commit = 4;
+    const int RelayMaxConnections = 127; // Two 64-color teams, excluding the host.
+    const string RelayProtocol = "dtls";
     public static OverworldSessionHandoff Local { get; private set; }
     public static event Action<SessionManager.SessionChangedArgs> StateChanged;
     public NetworkManager Manager => _manager;
-    public bool IsTravelling => _pending != null;
+    public bool IsTravelling => _preparing != null || _pending != null;
+    public bool IsStarting => _configuring || _recovering || _ending ||
+        _manager != null && _manager.IsListening && !_manager.IsConnectedClient;
+    public string RelayJoinCode => _manager != null && _manager.IsHost && _manager.IsConnectedClient
+        ? _room?.Code : null;
     public SessionManager.SessionChangedArgs State => new()
     {
-        status = IsTravelling ? "Travelling..." : _manager != null && _manager.IsConnectedClient
-            ? _manager.IsHost ? "Connected: Host" : "Connected: Client" : "Disconnected",
+        status = IsTravelling ? "Travelling..." : _status ?? (IsStarting ? "Connecting..." :
+            _manager != null && _manager.IsConnectedClient
+                ? _manager.IsHost ? "Connected: Host" : "Connected: Client" : "Disconnected"),
         connected = _manager != null && _manager.IsConnectedClient,
-        connecting = IsTravelling || _manager != null && _manager.IsListening && !_manager.IsConnectedClient,
+        connecting = IsTravelling || IsStarting,
     };
 
-    readonly Guid _identity = Guid.NewGuid();
+    Guid _identity = Guid.NewGuid();
     readonly Dictionary<ulong, Guid> _connectionIdentities = new();
     readonly Dictionary<Guid, int> _playerIdentities = new();
     readonly HashSet<ulong> _waiting = new();
     NetworkManager _manager;
+    UnityTransport _transport;
+    SessionDriver _driver;
     Button _hostButton;
     Button _clientButton;
     Action<NetworkManager.ConnectionApprovalRequest, NetworkManager.ConnectionApprovalResponse> _nativeApproval;
@@ -65,11 +80,19 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
     bool _host;
     bool _quitting;
     bool _loading;
-    string _address;
-    ushort _port;
+    bool _committed;
+    bool _configuring;
+    bool _cancelStarting;
+    bool _joining;
+    string _status;
+    string _relayJoinCode;
+    int _travelId;
+    UnityTransport.ConnectionAddressData _directConnection;
+    RelayServerData? _nextRelayData;
     string _cabin;
     PlayerRosterEntry[] _players;
     string[] _completed = Array.Empty<string>();
+    TravelState _preparing;
     TravelState _pending;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -92,6 +115,15 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
         Local = this;
         DontDestroyOnLoad(gameObject);
         SceneManager.sceneLoaded += HandleSceneLoaded;
+        PlayerRoster.PlayerRosterUpdated += CacheRoster;
+        PlayerRoster.CabinProgressChanged += CacheCompletedCabins;
+    }
+
+    void Start()
+    {
+        // The Editor can enter Play Mode without a single-mode sceneLoaded event.
+        if (_manager == null)
+            HandleSceneLoaded(SceneManager.GetActiveScene(), LoadSceneMode.Single);
     }
 
     void OnApplicationQuit() => _quitting = true;
@@ -99,6 +131,8 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
     void OnDestroy()
     {
         if (Local != this) return;
+        PlayerRoster.PlayerRosterUpdated -= CacheRoster;
+        PlayerRoster.CabinProgressChanged -= CacheCompletedCabins;
         Unbind();
         SceneManager.sceneLoaded -= HandleSceneLoaded;
         Local = null;
@@ -121,15 +155,17 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
 
     void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (!Handles(scene.name)) return;
+        if (mode != LoadSceneMode.Single || !Handles(scene.name)) return;
         // NetworkManager leaves the scene for DontDestroyOnLoad during Awake.
         NetworkManager owner = NetworkManager.Singleton;
         if (owner == null) throw new InvalidOperationException(scene.name + " has no native NetworkManager.");
         _hostButton = null;
         _clientButton = null;
+        _driver = SessionDriver.SessionManager;
         if (scene.name != PlayerRoster.OverworldScene)
         {
             Destination destination = FindDestination(scene.name);
+            _driver = destination.driver;
             GameObject player = destination.playerPrefab;
             if (player != null)
             {
@@ -145,15 +181,37 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
                 _clientButton = GameObject.Find(destination.clientButtonPath).GetComponent<Button>();
             }
         }
-        Bind(owner);
-        SessionHud hud = FindFirstObjectByType<SessionHud>();
-        if (scene.name != PlayerRoster.OverworldScene && (hud == null || !SessionHud.HasReturnButton))
+        else
         {
-            GameObject controls = Instantiate(_hudPrefab);
-            controls.GetComponentInChildren<EventSystem>(true).gameObject.SetActive(EventSystem.current == null);
+            // A minigame can unload its camera without resetting the global cursor.
+            // Disable a surviving lock immediately; Destroy is deferred to frame end.
+            foreach (CameraMouseLock cameraLock in FindObjectsByType<CameraMouseLock>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                cameraLock.enabled = false;
+                Destroy(cameraLock);
+            }
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
         }
-        if (_pending != null) StartCoroutine(StartDestination(scene.name));
+        Bind(owner);
+        if (scene.name != PlayerRoster.OverworldScene)
+        {
+            SessionHud.SuppressLegacyConnections(scene);
+            EnsureCornerHud(scene);
+        }
+        if (_pending?.scene == scene.name) StartCoroutine(StartDestination());
         PublishState();
+    }
+
+    void EnsureCornerHud(Scene scene)
+    {
+        foreach (SessionHud hud in FindObjectsByType<SessionHud>(FindObjectsSortMode.None))
+            if (hud.isActiveAndEnabled && hud.gameObject.scene == scene) return;
+
+        bool needsEventSystem = EventSystem.current == null;
+        GameObject controls = Instantiate(_hudPrefab);
+        controls.GetComponentInChildren<EventSystem>(true).gameObject.SetActive(needsEventSystem);
     }
 
     void Bind(NetworkManager owner)
@@ -161,6 +219,7 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
         if (_manager == owner) return;
         Unbind();
         _manager = owner;
+        _transport = (UnityTransport)owner.NetworkConfig.NetworkTransport;
         _connectionIdentities.Clear();
         _approveAll = !owner.NetworkConfig.ConnectionApproval;
         owner.NetworkConfig.ConnectionApproval = true;
@@ -174,9 +233,9 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
         owner.OnClientConnectedCallback += HandleConnected;
         owner.OnClientDisconnectCallback += HandleDisconnected;
         owner.OnClientStopped += HandleStopped;
-        owner.OnServerStopped += HandleStopped;
+        owner.OnClientStarted += HandleClientStarted;
         owner.OnServerStarted += HandleServerStarted;
-        owner.CustomMessagingManager?.RegisterNamedMessageHandler(MessageName, Receive);
+        owner.OnTransportFailure += HandleTransportFailure;
     }
 
     void Unbind()
@@ -188,20 +247,38 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
         _manager.OnClientConnectedCallback -= HandleConnected;
         _manager.OnClientDisconnectCallback -= HandleDisconnected;
         _manager.OnClientStopped -= HandleStopped;
-        _manager.OnServerStopped -= HandleStopped;
+        _manager.OnClientStarted -= HandleClientStarted;
         _manager.OnServerStarted -= HandleServerStarted;
+        _manager.OnTransportFailure -= HandleTransportFailure;
         _manager = null;
-    }
-
-    public void RegisterConnection(NetworkManager.ConnectionApprovalRequest request)
-    {
-        if (request.Payload != null && request.Payload.Length == 16)
-            _connectionIdentities[request.ClientNetworkId] = new Guid(request.Payload);
+        _transport = null;
     }
 
     void ObserveApproval(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
     {
-        RegisterConnection(request);
+        if (_pending != null)
+        {
+            response.Approved = false;
+            response.Reason = "The host is travelling to another scene.";
+            return;
+        }
+        if (request.Payload != null && request.Payload.Length == 16)
+        {
+            Guid identity = new(request.Payload);
+            if (_room != null && _connectionIdentities.ContainsValue(identity))
+            {
+                response.Approved = false;
+                response.Reason = "This player is already connected.";
+                return;
+            }
+            _connectionIdentities[request.ClientNetworkId] = identity;
+        }
+        else if (_room != null)
+        {
+            response.Approved = false;
+            response.Reason = "This player is using an incompatible game build.";
+            return;
+        }
         if (_nativeApproval != null)
         {
             _nativeApproval(request, response);
@@ -233,6 +310,10 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
         }
         if (previous != identity) _playerIdentities.Remove(previous);
         _playerIdentities[identity] = playerId;
+        if (_room == null) return;
+        if (previous != identity) _joinOrder.Remove(previous);
+        if (!_joinOrder.Contains(identity)) _joinOrder.Add(identity);
+        _checkpointDirty = true;
     }
 
     public void RestoreRoster(PlayerRoster roster)
@@ -243,94 +324,242 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
     void HandleServerStarted()
     {
         _manager.CustomMessagingManager.RegisterNamedMessageHandler(MessageName, Receive);
-        StartCoroutine(EnsureRoster());
+        StartCoroutine(EnsureRoster(_manager));
     }
 
-    IEnumerator EnsureRoster()
+    void HandleClientStarted()
+    {
+        if (!_manager.IsServer) _manager.CustomMessagingManager.RegisterNamedMessageHandler(MessageName, Receive);
+        PublishState();
+    }
+
+    IEnumerator EnsureRoster(NetworkManager owner)
     {
         yield return null;
-        if (_manager != null && _manager.IsServer && PlayerRoster.Local == null)
+        if (_manager == owner && owner != null && owner.IsServer && PlayerRoster.Local == null)
             Instantiate(_sessionPrefab).GetComponent<NetworkObject>().Spawn();
     }
 
     void HandleConnected(ulong clientId)
     {
-        _manager.CustomMessagingManager.RegisterNamedMessageHandler(MessageName, Receive);
+        if (_room != null && _manager.IsServer)
+        {
+            _checkpointDirty = true;
+            if (_connectionIdentities.TryGetValue(clientId, out Guid identity)) _returning.Remove(identity);
+            if (clientId == _manager.LocalClientId && _returning.Count > 0) _returnDeadline = Now + 20;
+        }
+        if (clientId == _manager.LocalClientId)
+        {
+            ResetRecoveryAttempt();
+            _joining = false;
+            _status = null;
+        }
         PublishState();
     }
 
     void HandleDisconnected(ulong clientId)
     {
-        if (_manager != null && _manager.IsServer && _pending != null)
-        {
-            _waiting.Remove(clientId);
-            StopWhenReady();
-        }
+        if (_connectionIdentities.Remove(clientId)) _checkpointDirty = true;
+        if (_manager.IsServer && _waiting.Remove(clientId)) StopWhenReady();
         PublishState();
     }
 
     public void Travel(string scene)
     {
-        if (_manager == null || !_manager.IsConnectedClient || !Handles(scene) || IsTravelling) return;
+        if (_manager == null || !_manager.IsConnectedClient || _manager.ShutdownInProgress ||
+            IsTravelling || IsRecoveryBlocking || !Handles(scene)) return;
         if (_manager.IsServer) BeginTravel(scene);
-        else SendText(NetworkManager.ServerClientId, Request, scene);
+        else if (!PlayerRoster.InOverworld && scene == PlayerRoster.OverworldScene)
+            SendSignal(NetworkManager.ServerClientId, Request);
     }
 
-    void BeginTravel(string scene)
+    bool IsAuthorizedDestination(string scene) => PlayerRoster.InOverworld
+        ? PlayerRoster.Local != null && PlayerRoster.Local.CanTravelToVotedCabin(scene)
+        : scene == PlayerRoster.OverworldScene;
+
+    async void BeginTravel(string scene)
     {
-        if (scene == SceneManager.GetActiveScene().name || IsTravelling) return;
-        if (!Loader.CanLoad(scene)) return;
-        if (PlayerRoster.InOverworld && PlayerRoster.Local != null && PlayerRoster.Local.HasCompletedCabin(scene)) return;
-        _players = PlayerRoster.Local != null ? PlayerRoster.Local.Snapshot() : _players;
-        if (PlayerRoster.Local != null) _completed = PlayerRoster.Local.CompletedScenes();
-        if (scene == PlayerRoster.OverworldScene && !string.IsNullOrEmpty(_cabin))
+        if (!_manager.IsServer || _manager.ShutdownInProgress || IsTravelling || IsRecoveryBlocking ||
+            !IsAuthorizedDestination(scene)) return;
+        if (!Loader.CanLoad(scene))
         {
-            var completed = new List<string>(_completed);
-            if (!completed.Contains(_cabin)) completed.Add(_cabin);
-            _completed = completed.ToArray();
-            _cabin = null;
+            FailTravel(scene, $"Cannot load {scene}.");
+            return;
         }
-        else if (PlayerRoster.InOverworld) _cabin = scene;
-        var state = new TravelState { scene = scene, cabin = _cabin, players = _players, completed = _completed };
-        string json = JsonUtility.ToJson(state);
+
+        NetworkManager owner = _manager;
+        var state = new TravelState { id = ++_travelId, scene = scene };
+        if (!string.IsNullOrEmpty(_relayJoinCode))
+        {
+            // Preserve the live session until the replacement allocation and code are ready.
+            _preparing = state;
+            PublishState();
+            string step = "Signing in to Unity Authentication (player-auth.services.api.unity.com)";
+            try
+            {
+                await SignInToRelay();
+                if (this == null || _preparing != state) return;
+                step = "Preparing Relay travel (relay-allocations.services.api.unity.com)";
+                var nextRelay = await AllocateRelay();
+                if (this == null || _preparing != state) return;
+                _nextRelayData = nextRelay.data;
+                state.relayJoinCode = nextRelay.code;
+            }
+            catch (Exception error)
+            {
+                if (this != null && _preparing == state)
+                {
+                    _preparing = null;
+                    FailTravel(scene, RelaySessionRoom.Failure(step, error));
+                }
+                return;
+            }
+            _preparing = null;
+            if (owner != _manager || !owner.IsListening || owner.ShutdownInProgress || !IsAuthorizedDestination(scene))
+            {
+                _nextRelayData = null;
+                if (owner == _manager && owner.IsListening && !owner.ShutdownInProgress)
+                    FailTravel(scene, "The cabin vote no longer authorizes travel.");
+                else PublishState();
+                return;
+            }
+        }
+
         _waiting.Clear();
-        foreach (ulong clientId in _manager.ConnectedClientsIds)
-            if (clientId != _manager.LocalClientId) _waiting.Add(clientId);
+        foreach (ulong clientId in owner.ConnectedClientsIds)
+            if (clientId != owner.LocalClientId) _waiting.Add(clientId);
         PrepareLocal(state);
-        foreach (ulong clientId in _waiting) SendText(clientId, Prepare, json);
-        StopWhenReady();
+        if (_waiting.Count == 0)
+        {
+            StopWhenReady();
+            return;
+        }
+
+        string json = JsonUtility.ToJson(state);
+        using var writer = new FastBufferWriter(sizeof(byte) + FastBufferWriter.GetWriteSize(json), Allocator.Temp);
+        writer.WriteValueSafe(Prepare);
+        writer.WriteValueSafe(json);
+        foreach (ulong clientId in _waiting)
+            owner.CustomMessagingManager.SendNamedMessage(MessageName, clientId, writer, NetworkDelivery.ReliableSequenced);
+        StartCoroutine(WaitForReady(owner, state));
+    }
+
+    IEnumerator WaitForReady(NetworkManager owner, TravelState state)
+    {
+        yield return new WaitForSecondsRealtime(12);
+        if (_manager != owner || _pending != state || _committed || !owner.IsListening || owner.ShutdownInProgress) yield break;
+        if (_committing) yield break;
+
+        foreach (ulong clientId in owner.ConnectedClientsIds)
+            if (clientId != owner.LocalClientId) SendSignal(clientId, Cancel, state.id);
+        _waiting.Clear();
+        _pending = null;
+        _nextRelayData = null;
+        FailTravel(state.scene, "Travel cancelled: a player did not finish preparing.");
+    }
+
+    void FailTravel(string scene, string status)
+    {
+        PlayerRoster.Local?.CancelVotedCabinTravel(scene);
+        ReportFailure(status);
     }
 
     void PrepareLocal(TravelState state)
     {
         _pending = state;
-        _players = state.players;
-        _completed = state.completed;
-        _cabin = state.cabin;
+        _status = null;
         _host = _manager.IsServer;
-        var transport = _manager.GetComponent<UnityTransport>();
-        _address = transport.ConnectionData.Address;
-        _port = transport.ConnectionData.Port;
+        _directConnection = _transport.ConnectionData;
         Time.timeScale = 1f;
         PublishState();
     }
 
     void StopWhenReady()
     {
-        if (_manager != null && _manager.IsServer && _pending != null && _waiting.Count == 0 && !_manager.ShutdownInProgress)
+        if (!_manager.IsServer || _pending == null || _waiting.Count != 0 || _manager.ShutdownInProgress) return;
+        if (_committed)
+        {
             _manager.Shutdown();
+            return;
+        }
+
+        if (_room != null)
+        {
+            if (!_roomBusy) CommitRelayTravel();
+            return;
+        }
+        CommitPreparedTravel(null);
+    }
+
+    void CommitPreparedTravel(RelaySessionRoom.Route route)
+    {
+        // Snapshot after Ready so score writes up to the end of the old session survive.
+        if (PlayerRoster.Local != null)
+        {
+            _players = PlayerRoster.Local.Snapshot();
+            _completed = PlayerRoster.Local.CompletedScenes();
+        }
+        if (route == null) AdvanceCabin(_pending.scene);
+        else ApplyRoute(route);
+        _committed = true;
+        if (_manager.ConnectedClientsIds.Count == 1)
+        {
+            _manager.Shutdown();
+            return;
+        }
+        using var message = route == null ? SignalMessage(Commit, _pending.id) : JsonMessage(CommitSnapshotMessage,
+            new CommitSnapshot { id = _pending.id, route = route, players = _players });
+        NetworkDelivery delivery = route == null ? NetworkDelivery.ReliableSequenced : NetworkDelivery.ReliableFragmentedSequenced;
+        foreach (ulong clientId in _manager.ConnectedClientsIds)
+        {
+            if (clientId == _manager.LocalClientId) continue;
+            _waiting.Add(clientId);
+            _manager.CustomMessagingManager.SendNamedMessage(MessageName, clientId, message, delivery);
+        }
+        StartCoroutine(FinishCommittedTravel(_manager, _pending));
+    }
+
+    IEnumerator FinishCommittedTravel(NetworkManager owner, TravelState state)
+    {
+        // A committed peer leaves after receiving Commit. Do not let a lost peer hold the host indefinitely.
+        yield return new WaitForSecondsRealtime(5);
+        if (_manager == owner && _pending == state && owner.IsListening && !owner.ShutdownInProgress)
+            owner.Shutdown();
     }
 
     void HandleStopped(bool wasHost)
     {
-        if (!_quitting && _pending != null && !_loading) StartCoroutine(LoadDestination());
-        else if (_pending == null && wasHost)
+        // StartClient/StartHost can synchronously shut down before returning false.
+        // ConfigureAndStart reports that failure and owns the single retry.
+        if (_quitting || _configuring) return;
+        if (_committed)
         {
-            _players = null;
-            _completed = Array.Empty<string>();
-            _cabin = null;
-            _playerIdentities.Clear();
-            _connectionIdentities.Clear();
+            if (!_loading) StartCoroutine(LoadDestination());
+        }
+        else if (!wasHost && !_explicitStop && CanRecover)
+        {
+            ClearNativeLeg();
+            // Netcode supplies a disconnect reason for transport loss too. The
+            // private room, not this diagnostic string, records an explicit end.
+            if (!_recovering || Now < _recoveryDeadline)
+                BeginRecovery(_joining ? _status : _manager.DisconnectReason);
+            else FailRecovery(_status ?? "No replacement host could be reached.");
+        }
+        else
+        {
+            string reason = _manager.DisconnectReason;
+            if (!string.IsNullOrEmpty(reason)) _status = reason;
+            else if (_joining) _status ??= _room == null ? "Could not connect to the host."
+                : "Relay allocation joined, but the DTLS game connection to the host failed. Check UDP access and the Player log.";
+            _joining = false;
+            ClearNativeLeg();
+            if (!wasHost && _explicitStop && _room != null && !_ownsRoom) ParkGuestRoom();
+            else
+            {
+                bool closeRoom = wasHost && _explicitStop && _ownsRoom && _route?.departing != true;
+                ReleaseRoom(closeRoom, preserveRoute: wasHost && !closeRoom);
+                ClearPartyState();
+            }
         }
         PublishState();
     }
@@ -338,6 +567,8 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
     IEnumerator LoadDestination()
     {
         _loading = true;
+        // Let the old manager finish invoking all of its stop handlers.
+        yield return null;
         string scene = _pending.scene;
         NetworkManager old = _manager;
         Unbind();
@@ -353,29 +584,193 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
         Loader.Load(scene);
     }
 
-    IEnumerator StartDestination(string scene)
+    IEnumerator StartDestination()
     {
         yield return null;
-        _manager.GetComponent<UnityTransport>().SetConnectionData(_address, _port, "0.0.0.0");
+        string code = _pending.relayJoinCode;
+        RelayServerData? relay = _nextRelayData;
+        _nextRelayData = null;
         _pending = null;
+        _waiting.Clear();
+        _committed = false;
         _loading = false;
-        StartSession(_host);
+        if (relay.HasValue && !_ownsRoom)
+        {
+            ReleaseRoom(false, preserveRoute: true);
+            ClearPartyState();
+            PublishState();
+            yield break;
+        }
+        // UTP retries connection requests while the host is still loading; do not rejoin the allocation.
+        ConfigureAndStart(_host, !string.IsNullOrEmpty(code), code, relay);
     }
 
-    public void StartSession(bool host)
+    void ClearNativeLeg()
     {
-        if (_manager == null || _manager.IsListening || IsTravelling) return;
-        string scene = SceneManager.GetActiveScene().name;
-        SessionDriver driver = scene == PlayerRoster.OverworldScene ? SessionDriver.SessionManager : FindDestination(scene).driver;
-        switch (driver)
+        _preparing = null;
+        _pending = null;
+        _waiting.Clear();
+        _nextRelayData = null;
+        _relayJoinCode = null;
+        _connectionIdentities.Clear();
+    }
+
+    public void StartDebugSession(bool host, bool useRelay, string joinCode)
+    {
+        if (_manager == null || _manager.IsListening || _manager.ShutdownInProgress || IsTravelling || IsStarting) return;
+        string code = host || !useRelay ? null : joinCode?.Trim().ToUpperInvariant();
+        if (useRelay && !host && string.IsNullOrEmpty(code))
+        {
+            _status = "Enter the host's session code.";
+            PublishState();
+            return;
+        }
+        if (host || !useRelay) ClearPartyState();
+        _directConnection = _transport.ConnectionData;
+        _explicitStop = false;
+        ConfigureAndStart(host, useRelay, code);
+    }
+
+    async void ConfigureAndStart(bool host, bool useRelay, string code, RelayServerData? relay = null)
+    {
+        NetworkManager owner = _manager;
+        string step = "Starting the native game connection";
+        bool preserveMembershipOnCancel = !host && _room != null;
+        if (!_recovering) _status = null;
+        _configuring = true;
+        PublishState();
+        try
+        {
+            if (useRelay)
+            {
+                step = "Initializing Unity Gaming Services";
+                if (UnityServices.State != ServicesInitializationState.Initialized)
+                    await UnityServices.InitializeAsync();
+                if (!CanStart(owner)) return;
+                step = "Signing in to Unity Authentication (player-auth.services.api.unity.com)";
+                await SignInToRelay();
+                if (!CanStart(owner)) return;
+
+                if (_room == null)
+                {
+                    if (host)
+                    {
+                        step = "Creating a Relay allocation (relay-allocations.services.api.unity.com)";
+                        var allocation = await AllocateRelay();
+                        if (!CanStart(owner)) return;
+                        relay = allocation.data;
+                        code = allocation.code;
+                        ApplyRoute(NewRoute(SceneManager.GetActiveScene().name, code));
+                        step = "Creating a private Lobby (lobby.services.api.unity.com)";
+                        RelaySessionRoom room = await RelaySessionRoom.Create(_identity.ToString("N"),
+                            RelayMaxConnections + 1, _route);
+                        if (!CanStart(owner)) { LeaveRoom(room, true); return; }
+                        AdoptRoom(room, true);
+                    }
+                    else
+                    {
+                        step = "Joining the private Lobby (lobby.services.api.unity.com)";
+                        var joined = await RelaySessionRoom.Join(_identity.ToString("N"), code, false);
+                        bool savedRoom = _parkedRoomId == joined.room.Id;
+                        preserveMembershipOnCancel = savedRoom || !joined.createdMembership;
+                        if (!CanStart(owner))
+                        {
+                            if (!preserveMembershipOnCancel) LeaveRoom(joined.room);
+                            return;
+                        }
+                        if (!savedRoom) ClearPartyState();
+                        _parkedRoomId = null;
+                        AdoptRoom(joined.room, false);
+                        if (joined.route == null || joined.route.ended)
+                            throw new InvalidOperationException("The host has ended this session.");
+                        RelaySessionRoom.Route route = await FollowReplacement(joined.route);
+                        if (!CanStart(owner)) return;
+                        ApplyRoute(route);
+                        code = route.relay;
+                        if (route.scene != SceneManager.GetActiveScene().name)
+                        {
+                            ReconnectNative(route, false);
+                            return;
+                        }
+                    }
+                }
+
+                if (!host)
+                {
+                    step = "Joining the Relay allocation (relay-allocations.services.api.unity.com)";
+                    var allocation = await RelayService.Instance.JoinAllocationAsync(code);
+                    relay = AllocationUtils.ToRelayServerData(allocation, RelayProtocol);
+                }
+            }
+            if (!CanStart(owner)) return;
+
+            if (relay.HasValue) _transport.SetRelayServerData(relay.Value);
+            else _transport.SetConnectionData(_directConnection.Address, _directConnection.Port, "0.0.0.0");
+            _relayJoinCode = code;
+            _joining = !host;
+            if (useRelay && !host) StartCoroutine(LimitRelayConnect(owner, code));
+            step = useRelay ? "Starting the Relay DTLS game connection" : "Starting the direct game connection";
+            string nativeStatus = StartNativeSession(host);
+            if (!owner.IsListening)
+            {
+                StartFailed(_status ?? nativeStatus ?? (host ? "Could not start host." : "Could not start client."), host);
+            }
+        }
+        catch (Exception error)
+        {
+            if (this != null && !_cancelStarting && _manager == owner)
+            {
+                StartFailed(RelaySessionRoom.Failure(step, error), host);
+            }
+        }
+        finally
+        {
+            if (this != null)
+            {
+                _configuring = false;
+                if (_cancelStarting)
+                {
+                    _status = null;
+                    if (preserveMembershipOnCancel && _room != null) ParkGuestRoom();
+                    else if (_parkedRoomId == null)
+                    {
+                        ReleaseRoom(false);
+                        ClearPartyState();
+                    }
+                }
+                _cancelStarting = false;
+                PublishState();
+            }
+        }
+    }
+
+    bool CanStart(NetworkManager owner) =>
+        this != null && !_quitting && !_cancelStarting && owner != null && _manager == owner;
+
+    static async Task SignInToRelay()
+    {
+        if (!AuthenticationService.Instance.IsAuthorized)
+            await AuthenticationService.Instance.SignInAnonymouslyAsync();
+    }
+
+    static async Task<(RelayServerData data, string code)> AllocateRelay()
+    {
+        var allocation = await RelayService.Instance.CreateAllocationAsync(RelayMaxConnections);
+        string code = await RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId);
+        return (AllocationUtils.ToRelayServerData(allocation, RelayProtocol), code);
+    }
+
+    string StartNativeSession(bool host)
+    {
+        switch (_driver)
         {
             case SessionDriver.SessionManager:
                 if (host) SessionManager.Local.StartHost(); else SessionManager.Local.StartClient();
-                break;
+                return SessionManager.Local.State.status;
             case SessionDriver.Maze:
                 var maze = FindFirstObjectByType<MazeSessionManager>();
                 if (host) maze.StartHost(); else maze.StartClient();
-                break;
+                return maze.State.status;
             case SessionDriver.Basic:
                 var basic = FindFirstObjectByType<BasicSessionManager>();
                 if (host) basic.StartHost(); else basic.StartClient();
@@ -387,37 +782,129 @@ public sealed class OverworldSessionHandoff : MonoBehaviour
                 if (host) _manager.StartHost(); else _manager.StartClient();
                 break;
         }
+        return null;
     }
 
-    public void Disconnect() => _manager?.Shutdown();
+    public void Disconnect()
+    {
+        if (IsTravelling || _manager == null || _ending) return;
+        _explicitStop = true;
+        if (_recovering)
+        {
+            _recovering = false;
+            _cancelStarting = _configuring;
+            _joining = false;
+            _status = null;
+            if (_manager.IsListening) _manager.Shutdown();
+            if (_room != null && !_ownsRoom) ParkGuestRoom();
+            else
+            {
+                ReleaseRoom(false);
+                ClearPartyState();
+            }
+        }
+        else if (_configuring)
+        {
+            _cancelStarting = true;
+            _status = "Cancelling...";
+        }
+        else if (_manager.IsListening && _manager.IsServer && _room != null) LeaveRelaySession();
+        else if (_manager.IsListening)
+        {
+            _joining = false;
+            _status = null;
+            _manager.Shutdown();
+        }
+        PublishState();
+    }
+
+    void HandleTransportFailure() => ReportFailure(string.IsNullOrEmpty(_relayJoinCode)
+        ? "Connection failed." : "Relay DTLS transport failed. Check UDP access to the Relay endpoint and the Player log.");
+
+    void ReportFailure(string status)
+    {
+        _status = status;
+        Debug.LogWarning(status, this);
+        PublishState();
+    }
 
     void Receive(ulong sender, FastBufferReader reader)
     {
         if (!reader.TryBeginRead(1)) return;
         reader.ReadValueSafe(out byte kind);
-        if (kind == Ready && _manager.IsServer && _pending != null)
+        if (_manager.IsServer)
         {
-            _waiting.Remove(sender);
-            StopWhenReady();
+            if (kind == Ready && _pending != null && !_committed && reader.TryBeginRead(sizeof(int)))
+            {
+                reader.ReadValueSafe(out int id);
+                if (id == _pending.id && _waiting.Remove(sender)) StopWhenReady();
+            }
+            else if (kind == Request && !PlayerRoster.InOverworld && _manager.ConnectedClients.ContainsKey(sender))
+                BeginTravel(PlayerRoster.OverworldScene);
             return;
         }
-        reader.ReadValueSafe(out string text);
-        if (kind == Prepare && sender == NetworkManager.ServerClientId && !_manager.IsServer)
+
+        if (sender != NetworkManager.ServerClientId) return;
+        if (kind == Prepare && _pending == null)
         {
-            PrepareLocal(JsonUtility.FromJson<TravelState>(text));
-            using var writer = new FastBufferWriter(1, Allocator.Temp);
-            writer.WriteValueSafe(Ready);
-            _manager.CustomMessagingManager.SendNamedMessage(MessageName, sender, writer, NetworkDelivery.ReliableSequenced);
+            reader.ReadValueSafe(out string text);
+            TravelState state = JsonUtility.FromJson<TravelState>(text);
+            if (state == null || !Handles(state.scene) || !Loader.CanLoad(state.scene) ||
+                string.IsNullOrEmpty(state.relayJoinCode) != string.IsNullOrEmpty(_relayJoinCode)) return;
+            PrepareLocal(state);
+            SendSignal(sender, Ready, state.id);
         }
-        else if (kind == Request && _manager.IsServer && Handles(text)) BeginTravel(text);
+        else if (kind == CheckpointMessage && _room != null)
+        {
+            reader.ReadValueSafe(out string json);
+            AcceptCheckpoint(JsonUtility.FromJson<PartyCheckpoint>(json));
+        }
+        else if (kind == CommitSnapshotMessage && _pending != null && !_committed && _room != null)
+        {
+            reader.ReadValueSafe(out string json);
+            CommitSnapshot snapshot = JsonUtility.FromJson<CommitSnapshot>(json);
+            if (snapshot == null || snapshot.id != _pending.id || snapshot.route?.scene != _pending.scene) return;
+            _players = snapshot.players;
+            ApplyRoute(snapshot.route);
+            _committed = true;
+            _manager.Shutdown();
+        }
+        else if (kind == EndSessionMessage && _room != null)
+        {
+            _explicitStop = true;
+            _status = "The host ended the session.";
+            _manager.Shutdown();
+        }
+        else if ((kind == Cancel || kind == Commit && _room == null) && _pending != null &&
+            !_committed && reader.TryBeginRead(sizeof(int)))
+        {
+            reader.ReadValueSafe(out int id);
+            if (id != _pending.id) return;
+            if (kind == Commit)
+            {
+                _committed = true;
+                _manager.Shutdown();
+            }
+            else
+            {
+                _pending = null;
+                ReportFailure("The host cancelled travel.");
+            }
+        }
     }
 
-    void SendText(ulong recipient, byte kind, string text)
+    void SendSignal(ulong recipient, byte kind, int id = 0)
     {
-        using var writer = new FastBufferWriter(Encoding.UTF8.GetByteCount(text) * 2 + 16, Allocator.Temp);
+        using var writer = SignalMessage(kind, id);
+        _manager.CustomMessagingManager.SendNamedMessage(MessageName, recipient, writer, NetworkDelivery.ReliableSequenced);
+    }
+
+    static FastBufferWriter SignalMessage(byte kind, int id)
+    {
+        var writer = new FastBufferWriter(sizeof(byte) + sizeof(int), Allocator.Temp);
         writer.WriteValueSafe(kind);
-        writer.WriteValueSafe(text);
-        _manager.CustomMessagingManager.SendNamedMessage(MessageName, recipient, writer, NetworkDelivery.ReliableFragmentedSequenced);
+        if (kind != Request) writer.WriteValueSafe(id);
+        return writer;
     }
 
     void PublishState() => StateChanged?.Invoke(State);
