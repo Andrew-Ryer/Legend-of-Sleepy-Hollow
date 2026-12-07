@@ -7,10 +7,18 @@ using UnityEngine;
 // Tracks player progress, leaderboard positions, and final points.
 public class RaceProgressTracker : MonoBehaviour
 {
+    enum ProgressAxis
+    {
+        X,
+        Y,
+        Z
+    }
+
     [SerializeField] Transform _spawnPoint;
     [SerializeField] Transform _finishPoint;
     [SerializeField] SpringTimer _springTimer;
     [SerializeField] PointsEventScript _pointsEventScript;
+    [SerializeField] ProgressAxis _progressAxis = ProgressAxis.Y;
 
     const float PrintIntervalSeconds = 1f;
 
@@ -96,13 +104,13 @@ public class RaceProgressTracker : MonoBehaviour
         if (networkManager == null || !networkManager.IsListening)
             return;
 
-        float startX = _spawnPoint.position.x;
-        float finishX = _finishPoint.position.x;
+        float startCoordinate = GetProgressCoordinate(_spawnPoint.position);
+        float finishCoordinate = GetProgressCoordinate(_finishPoint.position);
 
-        if (Mathf.Approximately(startX, finishX))
+        if (Mathf.Approximately(startCoordinate, finishCoordinate))
             return;
 
-        CapturePlayerProgress(networkManager, startX, finishX);
+        CapturePlayerProgress(networkManager, startCoordinate, finishCoordinate);
         RefreshRankedPlayers();
 
         if (_rankedPlayers.Count == 0)
@@ -181,8 +189,8 @@ public class RaceProgressTracker : MonoBehaviour
 
     void CapturePlayerProgress(
         NetworkManager networkManager,
-        float startX,
-        float finishX)
+        float startCoordinate,
+        float finishCoordinate)
     {
         foreach (NetworkObject networkObject in
                  networkManager.SpawnManager.SpawnedObjectsList)
@@ -201,10 +209,8 @@ public class RaceProgressTracker : MonoBehaviour
                 ? 100f
                 : Mathf.Min(
                     99f,
-                    Mathf.InverseLerp(
-                        startX,
-                        finishX,
-                        player.transform.position.x) * 100f);
+                    Mathf.InverseLerp(startCoordinate, finishCoordinate,
+                        GetProgressCoordinate(player.transform.position)) * 100f);
 
             PlayerRosterEntry? rosterEntry =
                 FindRosterEntry(clientId);
@@ -255,8 +261,11 @@ public class RaceProgressTracker : MonoBehaviour
         CaptureFinalProgress();
         AssignFinalPoints();
         RefreshRankedPlayers();
+
         _raceFinished = true;
-        _springTimer.StopTimer();
+        // On timeout SpringTimer has already entered its Finished state
+        if (_springTimer.IsRunning)
+            _springTimer.StopTimer();
 
         if (allPlayersFinished && shouldLog)
             _springTimer.PlayVictorySound();
@@ -287,11 +296,11 @@ public class RaceProgressTracker : MonoBehaviour
             return;
         }
 
-        float startX = _spawnPoint.position.x;
-        float finishX = _finishPoint.position.x;
+        float startCoordinate = GetProgressCoordinate(_spawnPoint.position);
+        float finishCoordinate = GetProgressCoordinate(_finishPoint.position);
 
-        if (!Mathf.Approximately(startX, finishX))
-            CapturePlayerProgress(networkManager, startX, finishX);
+        if (!Mathf.Approximately(startCoordinate, finishCoordinate))
+            CapturePlayerProgress(networkManager, startCoordinate, finishCoordinate);
     }
 
     void AssignFinalPoints()
@@ -370,6 +379,17 @@ public class RaceProgressTracker : MonoBehaviour
         return roster != null
             ? roster.FindByClientId(clientId)
             : null;
+    }
+
+    float GetProgressCoordinate(Vector3 position)
+    {
+        return _progressAxis switch
+        {
+            ProgressAxis.X => position.x,
+            ProgressAxis.Y => position.y,
+            ProgressAxis.Z => position.z,
+            _ => position.y
+        };
     }
 
     string BuildLiveLeaderboard()

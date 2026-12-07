@@ -5211,7 +5211,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2839139369
+  GlobalObjectIdHash: 650986541
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -6170,8 +6170,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: Player Name
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: d1f902be19f9d3d4fb552fd53a591eb1, type: 2}
-  m_sharedMaterial: {fileID: 278954626572847898, guid: d1f902be19f9d3d4fb552fd53a591eb1, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 6f292ccc504db9c3bac0e6b13ec997c2, type: 2}
+  m_sharedMaterial: {fileID: 278954626572847898, guid: 6f292ccc504db9c3bac0e6b13ec997c2, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
