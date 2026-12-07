@@ -40,9 +40,9 @@ public class MinigameScoreboard : ScoreboardUi
         Refresh();
     }
 
-    protected override void OnRefreshed(PlayerRoster roster)
+    protected override void OnRefreshed(PlayerRoster roster, long mortalTotal, long ghostTotal)
     {
-        PlayerRosterEntry? entry = roster.FindByClientId(NetworkManager.Singleton.LocalClientId);
+        PlayerRosterEntry? entry = roster?.FindByClientId(NetworkManager.Singleton.LocalClientId);
         _localPlayerText.text = entry.HasValue
             ? $"{entry.Value.Username}: {entry.Value.Points} pts ({entry.Value.Team})"
             : "";
