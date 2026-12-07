@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -48,30 +49,23 @@ public abstract class ScoreboardUi : MonoBehaviour
     {
         PlayerRoster roster = PlayerRoster.Local;
         ClearRows();
-        if (roster == null) return;
 
         int mortalCount = 0, ghostCount = 0;
-        int mortalTotal = 0, ghostTotal = 0;
+        long mortalTotal = 0, ghostTotal = 0;
+        if (roster != null) roster.GetTeamTotals(out mortalTotal, out ghostTotal);
 
-        foreach (PlayerRosterEntry entry in roster.Snapshot())
+        foreach (PlayerRosterEntry entry in roster?.Snapshot() ?? Array.Empty<PlayerRosterEntry>())
         {
             if (entry.ClientId == PlayerRoster.UnclaimedClientId) continue;
 
             bool mortal = entry.Team == GameTeam.Mortal;
             ScoreboardRow row = Instantiate(_rowPrefab, (mortal ? _mortalColumn : _ghostColumn).transform);
             row.SetContent(entry.Username, entry.Points);
+            row.SetPlayerColor(roster, entry.Team, entry.ColorIndex);
             _rows.Add(row);
 
-            if (mortal)
-            {
-                mortalCount++;
-                mortalTotal += entry.Points;
-            }
-            else
-            {
-                ghostCount++;
-                ghostTotal += entry.Points;
-            }
+            if (mortal) mortalCount++;
+            else ghostCount++;
         }
 
         _mortalTitle.text = $"Mortals ({mortalCount})";
@@ -81,10 +75,10 @@ public abstract class ScoreboardUi : MonoBehaviour
 
         LayoutRebuilder.ForceRebuildLayoutImmediate(_mortalColumn.transform.parent as RectTransform);
 
-        OnRefreshed(roster);
+        OnRefreshed(roster, mortalTotal, ghostTotal);
     }
 
-    protected virtual void OnRefreshed(PlayerRoster roster) { }
+    protected virtual void OnRefreshed(PlayerRoster roster, long mortalTotal, long ghostTotal) { }
 
     void ClearRows()
     {
