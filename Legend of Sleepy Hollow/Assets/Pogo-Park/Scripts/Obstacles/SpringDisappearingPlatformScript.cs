@@ -16,6 +16,8 @@ public class SpringDisappearingPlatformScript : NetworkBehaviour
     [SerializeField, Min(0f)] private float _shakeDuration = 2f;
     [SerializeField, Min(0f)] private float _shakeDistance = 0.06f;
     [SerializeField, Min(0.1f)] private float _shakesPerSecond = 8f;
+    [SerializeField, Min(0f)] private float _verticalShakeDistance = 0.04f;
+    [SerializeField, Min(0.1f)] private float _verticalShakesPerSecond = 10f;
 
     [Header("Fall and Respawn")]
     [SerializeField, Min(0f)] private float _fallDuration = 3f;
@@ -149,8 +151,9 @@ public class SpringDisappearingPlatformScript : NetworkBehaviour
         while (elapsed < _shakeDuration)
         {
             float offset = Mathf.Sin(elapsed * _shakesPerSecond * Mathf.PI * 2f) * _shakeDistance;
+            float verticalOffset = Mathf.Sin(elapsed * _verticalShakesPerSecond * Mathf.PI * 2f) * _verticalShakeDistance;
 
-            _body.MovePosition(_homePosition + _shakeAxis * offset);
+            _body.MovePosition(_homePosition + _shakeAxis * offset + Vector3.up * verticalOffset);
             _body.MoveRotation(_homeRotation);
 
             yield return new WaitForFixedUpdate();
