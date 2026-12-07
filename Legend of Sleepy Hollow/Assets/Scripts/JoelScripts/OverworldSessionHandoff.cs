@@ -556,7 +556,7 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
             if (!wasHost && _explicitStop && _room != null && !_ownsRoom) ParkGuestRoom();
             else
             {
-                bool closeRoom = wasHost && _explicitStop && _ownsRoom;
+                bool closeRoom = wasHost && _explicitStop && _ownsRoom && _route?.departing != true;
                 ReleaseRoom(closeRoom, preserveRoute: wasHost && !closeRoom);
                 ClearPartyState();
             }
@@ -808,7 +808,7 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
             _cancelStarting = true;
             _status = "Cancelling...";
         }
-        else if (_manager.IsListening && _manager.IsServer && _room != null) EndRelaySession();
+        else if (_manager.IsListening && _manager.IsServer && _room != null) LeaveRelaySession();
         else if (_manager.IsListening)
         {
             _joining = false;

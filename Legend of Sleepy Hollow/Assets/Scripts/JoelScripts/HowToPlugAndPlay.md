@@ -8,7 +8,7 @@
 
 Relay uses the Unity Cloud project linked in Project Settings. That project needs Lobby, Relay, and anonymous Authentication. If a join reports an SSL failure, check the Player log for the failing service, then check that computer's clock, trusted certificates, and proxy or VPN. The game does not bypass certificate validation.
 
-If a Relay host drops unexpectedly, the oldest connected guest takes over. Other guests reconnect to the replacement room automatically. A minigame in progress restarts; roster points and completed cabins stay. Use the replacement host's new room code for anyone joining after the recovery.
+If the Relay host leaves or drops unexpectedly, the oldest connected guest takes over. Other guests reconnect automatically. A minigame in progress restarts; roster points and completed cabins stay. Use the new host's room code for anyone joining after the transfer.
 
 In the overworld, each player enters a cabin and casts a vote. Ties are picked randomly from the cabins with the most votes. Once everyone is ready, a three-second countdown starts before travel. Play ends when every cabin is completed.
 

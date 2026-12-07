@@ -28,6 +28,7 @@ internal sealed class RelaySessionRoom
         public string cabin;
         public string[] completed;
         public string nextRoom;
+        public bool departing;
         public bool ended;
     }
 
