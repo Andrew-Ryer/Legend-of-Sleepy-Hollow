@@ -1,18 +1,16 @@
+# Hooking Your Minigame Into the Session
 
 ## 1. Start a session
 
 1. Open `Assets/Scenes/OverworldJ.unity` and press Play.
-2. On one game instance, click **Host Session**.
-3. On the other instances, click **Join Client**.
+2. To play across computers, host with Relay, then share the private room code from the corner panel. The other players enter it in their corner panel and join. Use the same build on each computer.
+3. To test on one computer, use the direct host and join controls. You can also open a supported minigame scene directly and use the same corner panel.
 
-On one computer the default address `127.0.0.1` works. On another computer on the same
-network, set `UnityTransport` **Address** to the host computer's local IP before joining,
-and keep the same **Port**, currently `7777`. This is a direct connection, not an
-internet lobby or a join-code service.
+Relay uses the Unity Cloud project linked in Project Settings. That project needs Lobby, Relay, and anonymous Authentication. If a join reports an SSL failure, check the Player log for the failing service, then check that computer's clock, trusted certificates, and proxy or VPN. The game does not bypass certificate validation.
 
-The overworld already creates the shared player list. Keep that connection
-running in your minigame; do not start a second NetworkManager. Section 5 moves
-everyone between scenes without breaking that connection.
+If the Relay host leaves or drops unexpectedly, the oldest connected guest takes over. Other guests reconnect automatically. A minigame in progress restarts; roster points and completed cabins stay. Use the new host's room code for anyone joining after the transfer.
+
+In the overworld, each player enters a cabin and casts a vote. Ties are picked randomly from the cabins with the most votes. Once everyone is ready, a three-second countdown starts before travel. Play ends when every cabin is completed.
 
 ### Already have your own Unity Netcode connection?
 
@@ -23,8 +21,7 @@ Before starting it:
 3. Assign `Assets/Overworld/Prefabs/GameSession.prefab` to **Game Session Prefab**.
 4. Register that prefab in your manager's **Network Prefabs** list on all builds.
 
-Use your existing host/join buttons. `GameSessionManager` listens to those
-connections and creates the roster. Then use the calls below.
+Use the corner host/join controls in supported minigames. `GameSessionManager` listens to those connections and creates the roster.
 This setup is for Unity Netcode, not a different networking library.
 
 ## 2. Read the players
@@ -78,63 +75,17 @@ Report each award once, not once on every computer.
 A computer that has just joined can score a second or two later than the rest.
 If the Console says `not on roster yet`, wait a moment and try that award again.
 
-The same running session already shares these scores with the overworld.
-There is no extra send-back call. Changing your copy of the data does not save it.
+The roster carries these scores back to the overworld automatically.
 
-## 5. Going to the minigame and back
+## 5. Return from the minigame
 
-Two calls. They already sit on `PlayerRoster`, so there is nothing to drag into
-your scene and nothing to wire in the Inspector.
-
-Start your minigame:
-
-```csharp
-PlayerRoster.GoTo("Maze");
-```
-
-Send everyone back when the round is over:
+Call this once when your round is over:
 
 ```csharp
 PlayerRoster.ReturnToOverworld();
 ```
 
-Either call works on any computer, host or client. Start a session in the
-overworld first, and wait until the text says Connected. The session's own server
-moves everybody, so you do not check who is the host. Call it once, from a
-button, an entrance trigger, or the end of your round.
-
-What stays alive during the trip:
-
-- The connection, and the shared player objects.
-- The roster. Names, teams, and points are still there, and `PlayerRoster.Local`
-  works in the new scene.
-- Everyone lands in a small ring in the overworld, so nobody stays stuck where the
-  minigame ended.
-- Time runs normally again on arrival, even if your round ended paused. Do not
-  pause again while the trip is loading.
-
-Inside your minigame the overworld player stands still. It stops reading the
-overworld controls, so your own movement code has to move it.
-
-Optional: start your round when the trip is over. Put the first line in `Start`,
-and the last line in `OnDestroy`. The message fires on every computer still
-connected to the session. The trip can finish before everyone arrives, so look
-for a missing player before you start.
-
-```csharp
-PlayerRoster.SceneArrived += HandleArrived;
-
-void HandleArrived(object sender, PlayerRoster.SceneArrivedArgs e)
-{
-    if (e.sceneName == "Maze") StartRound();
-}
-```
-
-Stop listening when your object goes away:
-
-```csharp
-PlayerRoster.SceneArrived -= HandleArrived;
-```
+The server moves the group back. The destination keeps its own NetworkManager and player prefab; don't manually start a second session during travel. Player identities, teams, scores, and completed cabins are restored in the next scene.
 
 ## Using different networking? Use PlayerInfoBridge
 

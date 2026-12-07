@@ -52,20 +52,12 @@ public class OverworldScoreboard : ScoreboardUi
         Refresh();
     }
 
-    protected override void OnRefreshed(PlayerRoster roster)
+    protected override void OnRefreshed(PlayerRoster roster, long mortalTotal, long ghostTotal)
     {
-        int mortalTotal = 0, ghostTotal = 0;
-        foreach (PlayerRosterEntry entry in roster.Snapshot())
-        {
-            if (entry.ClientId == PlayerRoster.UnclaimedClientId) continue;
-            if (entry.Team == GameTeam.Mortal) mortalTotal += entry.Points;
-            else ghostTotal += entry.Points;
-        }
-
         _chipMortal.text = $"Mortals: {mortalTotal}";
         _chipGhost.text = $"Ghosts: {ghostTotal}";
 
-        PlayerRosterEntry? me = roster.FindByClientId(NetworkManager.Singleton.LocalClientId);
+        PlayerRosterEntry? me = roster?.FindByClientId(NetworkManager.Singleton.LocalClientId);
         _chipMe.text = me.HasValue ? $"{me.Value.Username}: {me.Value.Points}" : "You: 0";
     }
 }
