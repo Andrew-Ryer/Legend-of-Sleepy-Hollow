@@ -8,6 +8,7 @@ public class SpringPlayerCheckForBoost : NetworkBehaviour
     [SerializeField] Transform _springOrigin;
     [SerializeField, Min(1f)] float _degreesForBoost = 300f; // 300 is a good default value
     [SerializeField, Min(1f)] float _boostMultiplier = 1.25f;
+    [SerializeField] bool _debugLogs;
 
     SpringPlayerMovementInput _movement;
     int _lastLaunchSequence;
@@ -71,7 +72,8 @@ public class SpringPlayerCheckForBoost : NetworkBehaviour
             _movement.GrantNextBounceBoost(_boostMultiplier);
             if (!boostWasReady && _movement.HasNextBounceBoost)
             {
-                Debug.Log("Player did full spin, jump boost granted", this);
+                if (_debugLogs)
+                    Debug.Log("Player did full spin, jump boost granted", this);
                 BoostReadyAudioRpc();
             }
 
