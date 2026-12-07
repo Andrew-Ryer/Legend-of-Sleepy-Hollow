@@ -1,90 +1,144 @@
-using System.Collections;
+using System.Collections.Generic;
 using TMPro;
-using Unity.Netcode;
+using Unity.Collections;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
-public class CabinMinigame : MonoBehaviour
+public sealed class CabinMinigame : MonoBehaviour
 {
     [SerializeField] string _sceneName;
     [SerializeField] string _displayName;
-    [SerializeField] Color _nameColor = new Color(1f, 0.82f, 0.2f);
+    [SerializeField] BoxCollider _entrance;
+    [SerializeField] BoxCollider _interior;
+    [SerializeField] GameObject _intactCollisions;
+    [SerializeField] Collider _ruinBlocker;
+    [SerializeField] TMP_Text _nameLabel;
+    [SerializeField] GameObject _intact;
+    [SerializeField] GameObject _ruin;
+    [SerializeField] GameTeam _realmTeam;
+    [SerializeField, Min(12f)] float _labelPixelHeight = 24f;
 
-    static CabinMinigame _enteringCabin;
-    //Error?
-    TextMeshPro _nameLabel;
+    static readonly List<CabinMinigame> Cabins = new();
     Camera _labelCamera;
+    Bounds _interiorBounds;
+    bool _completed;
+    bool _displayedCompleted;
+    int _displayedVotes;
+    float _labelLineHeight;
+    float _labelAspect;
+    float _labelOrthographicSize;
 
-    void Awake()
+    internal FixedString64Bytes SceneKey { get; private set; }
+    internal string DisplayName => _displayName;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetCabins() => Cabins.Clear();
+
+    public static bool IsInsideCabin(Vector3 position)
     {
-        BoxCollider doorway = gameObject.AddComponent<BoxCollider>();
-        doorway.isTrigger = true;
-        doorway.center = new Vector3(0f, 1.2f, -1.6f);
-        doorway.size = new Vector3(1.2f, 2.4f, 1f);
+        foreach (CabinMinigame cabin in Cabins)
+            if (cabin.Contains(position)) return true;
+        return false;
+    }
 
-        _nameLabel = new GameObject("Minigame Name").AddComponent<TextMeshPro>();
-        _nameLabel.transform.SetParent(transform, false);
-        _nameLabel.transform.localPosition = new Vector3(0f, 4.8f, -0.6f);
-        _nameLabel.text = string.IsNullOrWhiteSpace(_displayName) ? _sceneName : _displayName;
-        _nameLabel.fontSize = 5f;
-        _nameLabel.fontStyle = FontStyles.Bold;
-        _nameLabel.alignment = TextAlignmentOptions.Center;
-        _nameLabel.color = _nameColor;
-        _nameLabel.textWrappingMode = TextWrappingModes.NoWrap;
-        _nameLabel.rectTransform.sizeDelta = new Vector2(9f, 1f);
-        _labelCamera = Camera.main;
+    bool Contains(Vector3 position) => !_completed && _interior.enabled &&
+        _interiorBounds.Contains(_interior.transform.InverseTransformPoint(position));
+
+    internal static CabinMinigame VotingCabinAt(Vector3 position, GameTeam team, FixedString64Bytes scene = default)
+    {
+        Scene activeScene = SceneManager.GetActiveScene();
+        foreach (CabinMinigame cabin in Cabins)
+            if (cabin.gameObject.scene == activeScene && cabin._realmTeam == team &&
+                !cabin.SceneKey.IsEmpty && (scene.IsEmpty || cabin.SceneKey.Equals(scene)) &&
+                cabin.Contains(position))
+                return cabin;
+        return null;
+    }
+
+    internal static bool AllEligibleCabinsRuined(PlayerRoster roster, Scene scene)
+    {
+        bool hasCabins = false;
+        foreach (CabinMinigame cabin in Cabins)
+        {
+            if (cabin.gameObject.scene != scene || cabin.SceneKey.IsEmpty) continue;
+            if (!roster.HasCompletedCabin(cabin._sceneName)) return false;
+            hasCabins = true;
+        }
+        return hasCabins;
+    }
+
+    void OnEnable()
+    {
+        _interiorBounds = new Bounds(_interior.center, _interior.size);
+        OverworldSessionHandoff handoff = OverworldSessionHandoff.Local;
+        SceneKey = default;
+        if (gameObject.scene.name == PlayerRoster.OverworldScene && _sceneName != PlayerRoster.OverworldScene &&
+            handoff != null && handoff.Handles(_sceneName) && Application.CanStreamedLevelBeLoaded(_sceneName))
+            SceneKey = new FixedString64Bytes(_sceneName);
+
+        _nameLabel.outlineColor = Color.black;
+        _nameLabel.outlineWidth = 0.3f;
+        Cabins.Add(this);
+        PlayerRoster.CabinProgressChanged += RefreshProgress;
+        PlayerRoster.CabinVotesChanged += RefreshLabel;
+        RefreshProgress();
+    }
+
+    void Start()
+    {
+        if (gameObject.scene.name == PlayerRoster.OverworldScene)
+            CabinVoteHud.EnsureFor(gameObject.scene);
+    }
+
+    void OnDisable()
+    {
+        Cabins.Remove(this);
+        PlayerRoster.CabinProgressChanged -= RefreshProgress;
+        PlayerRoster.CabinVotesChanged -= RefreshLabel;
+    }
+
+    void RefreshProgress()
+    {
+        _completed = PlayerRoster.Local != null && PlayerRoster.Local.HasCompletedCabin(_sceneName);
+        _intact.SetActive(!_completed);
+        _ruin.SetActive(_completed);
+        _entrance.enabled = !_completed;
+        _interior.enabled = !_completed;
+        _intactCollisions.SetActive(!_completed);
+        _ruinBlocker.enabled = _completed;
+        RefreshLabel();
+    }
+
+    void RefreshLabel()
+    {
+        PlayerRoster roster = PlayerRoster.Local;
+        int votes = !_completed && !SceneKey.IsEmpty ? roster?.CountCabinVotes(SceneKey) ?? 0 : -1;
+        if (_labelLineHeight > 0f && _displayedCompleted == _completed && _displayedVotes == votes) return;
+        _displayedCompleted = _completed;
+        _displayedVotes = votes;
+
+        string label = _displayName;
+        if (_completed) label += "\n<size=65%>COMPLETED — SEALED</size>";
+        else if (votes >= 0) label += $"\n<size=80%><color=#FFFFFF>Votes: {votes}</color></size>";
+
+        _nameLabel.text = label;
+        _nameLabel.color = _realmTeam == GameTeam.Ghost ? new Color(0.65f, 0.92f, 1f) : new Color(1f, 0.87f, 0.6f);
+        _nameLabel.ForceMeshUpdate();
+        TMP_LineInfo line = _nameLabel.textInfo.lineInfo[0];
+        _labelLineHeight = line.ascender - line.descender;
+        _labelAspect = 0f;
     }
 
     void LateUpdate()
     {
-        if (_labelCamera != null)
-            _nameLabel.transform.rotation = _labelCamera.transform.rotation;
-    }
-
-    void OnTriggerEnter(Collider other)
-    {
-        PlayerController player = other.GetComponentInParent<PlayerController>();
-        if (_enteringCabin != null || player == null || !player.IsSpawned || !player.IsOwner || !player.IsHost) return;
-
-        if (!Loader.CanLoad(_sceneName)) return;
-
-        PlayerRoster.Local.EnterCabinRpc(_sceneName);
-    }
-
-    public static void EnterScene(string sceneName)
-    {
-        if (_enteringCabin != null || !Loader.CanLoad(sceneName)) return;
-        _enteringCabin = FindFirstObjectByType<CabinMinigame>();
-        if (_enteringCabin != null)
-            _enteringCabin.StartCoroutine(_enteringCabin.EnterMinigame(sceneName));
-    }
-
-    IEnumerator EnterMinigame(string sceneName)
-    {
-        Time.timeScale = 1f;
-        NetworkManager manager = NetworkManager.Singleton;
-
-        if (manager != null && manager.IsHost)
-        {
-            manager.ConnectionApprovalCallback = (_, response) => response.Approved = false;
-            // Let every client receive the scene change and leave before the host shuts down.
-            while (manager.ConnectedClientsIds.Count > 1) yield return null;
-        }
-
-        // Leave the overworld session so the minigame can use its own network setup.
-        GameSessionManager bootstrap = FindFirstObjectByType<GameSessionManager>();
-        if (bootstrap != null) Destroy(bootstrap.gameObject);
-        yield return null;
-
-        if (manager != null)
-        {
-            manager.Shutdown();
-            while (manager != null && (manager.IsListening || manager.ShutdownInProgress))
-                yield return null;
-
-            if (manager != null) Destroy(manager.gameObject);
-            yield return null;
-        }
-
-        Loader.Load(sceneName);
+        if (_labelCamera == null) _labelCamera = Camera.main;
+        if (_labelCamera == null || _labelLineHeight <= 0f) return;
+        Transform label = _nameLabel.transform;
+        if (label.rotation != _labelCamera.transform.rotation) label.rotation = _labelCamera.transform.rotation;
+        if (_labelAspect == _labelCamera.aspect && _labelOrthographicSize == _labelCamera.orthographicSize) return;
+        _labelAspect = _labelCamera.aspect;
+        _labelOrthographicSize = _labelCamera.orthographicSize;
+        float scale = 2f * _labelOrthographicSize * _labelPixelHeight * Mathf.Sqrt(_labelAspect / (1920f * 1080f)) / _labelLineHeight;
+        if (!Mathf.Approximately(label.localScale.x, scale)) label.localScale = Vector3.one * scale;
     }
 }
