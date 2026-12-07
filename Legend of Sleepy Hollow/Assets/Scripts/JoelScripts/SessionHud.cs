@@ -3,6 +3,7 @@ using TMPro;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.TextCore;
 using UnityEngine.UI;
 
 public class SessionHud : MonoBehaviour
@@ -77,6 +78,9 @@ public class SessionHud : MonoBehaviour
         _statusText.fontSizeMax = _statusText.fontSize;
         _statusText.enableAutoSizing = true;
         _statusText.overflowMode = TextOverflowModes.Ellipsis;
+        // Alegreya's pair adjustments crowd the small status text.
+        _statusText.fontFeatures.Remove(OTL_FeatureTag.kern);
+        _statusText.characterSpacing = 3f;
 
         Transform controls = _hostButton.transform.parent;
         _relayHostButton = Instantiate(_hostButton, controls);

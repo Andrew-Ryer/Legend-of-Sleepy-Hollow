@@ -48,6 +48,7 @@ public sealed partial class OverworldSessionHandoff
     readonly HashSet<Guid> _returning = new();
     PartyCheckpoint _checkpoint;
     RelaySessionRoom _room;
+    string _parkedRoomId;
     RelaySessionRoom.Route _route;
     bool _ownsRoom;
     bool _roomBusy;
@@ -159,6 +160,11 @@ public sealed partial class OverworldSessionHandoff
 
     void AdoptRoom(RelaySessionRoom room, bool owner)
     {
+        if (_identity != room.PartyIdentity)
+        {
+            _identity = room.PartyIdentity;
+            _manager.NetworkConfig.ConnectionData = _identity.ToByteArray();
+        }
         _room = room;
         _ownsRoom = owner;
         _lastLease = Now;
@@ -492,11 +498,8 @@ public sealed partial class OverworldSessionHandoff
         {
             RelaySessionRoom previous = _room;
             var joined = await RelaySessionRoom.Join(_identity.ToString("N"), route.nextRoom, true);
-            if (this == null || _room != previous || _explicitStop)
-            {
-                LeaveRoom(joined.room);
-                return null;
-            }
+            // A successful join-by-ID may have reused an existing membership.
+            if (this == null || _room != previous || _explicitStop) return null;
             AdoptRoom(joined.room, false);
             LeaveRoom(previous);
             route = joined.route;
@@ -544,23 +547,41 @@ public sealed partial class OverworldSessionHandoff
 
     void FailRecovery(string status)
     {
-        ReleaseRoom(_ownsRoom && _checkpoint == null, preserveRoute: _ownsRoom && _checkpoint != null);
-        ClearPartyState();
+        if (!_ownsRoom && CanRecover) ParkGuestRoom();
+        else if (_parkedRoomId == null)
+        {
+            ReleaseRoom(_ownsRoom && _checkpoint == null, preserveRoute: _ownsRoom && _checkpoint != null);
+            ClearPartyState();
+        }
         ReportFailure(status);
+    }
+
+    void ParkGuestRoom()
+    {
+        // Keep the last checkpoint for a reconnect that overlaps travel or host migration.
+        _parkedRoomId = _room.Id;
+        ReleaseRoom(false, preserveRoute: true);
+        ResetRecoveryAttempt();
+    }
+
+    void ResetRecoveryAttempt()
+    {
+        _recoveryDeadline = 0;
+        _retriedVersion = 0;
+        _recoveryError = null;
+        _recovering = false;
     }
 
     void ClearPartyState()
     {
+        _parkedRoomId = null;
         _route = null;
         _checkpoint = null;
         _players = null;
         _completed = Array.Empty<string>();
         _cabin = null;
-        _recoveryDeadline = 0;
-        _retriedVersion = 0;
-        _recoveryError = null;
+        ResetRecoveryAttempt();
         _returnDeadline = 0;
-        _recovering = false;
         _checkpointDirty = false;
         _playerIdentities.Clear();
         _joinOrder.Clear();

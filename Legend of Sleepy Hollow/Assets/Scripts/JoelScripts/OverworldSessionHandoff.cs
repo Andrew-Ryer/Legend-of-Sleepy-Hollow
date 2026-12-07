@@ -66,7 +66,7 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
         connecting = IsTravelling || IsStarting,
     };
 
-    readonly Guid _identity = Guid.NewGuid();
+    Guid _identity = Guid.NewGuid();
     readonly Dictionary<ulong, Guid> _connectionIdentities = new();
     readonly Dictionary<Guid, int> _playerIdentities = new();
     readonly HashSet<ulong> _waiting = new();
@@ -180,6 +180,19 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
                 _hostButton = GameObject.Find(destination.hostButtonPath).GetComponent<Button>();
                 _clientButton = GameObject.Find(destination.clientButtonPath).GetComponent<Button>();
             }
+        }
+        else
+        {
+            // A minigame can unload its camera without resetting the global cursor.
+            // Disable a surviving lock immediately; Destroy is deferred to frame end.
+            foreach (CameraMouseLock cameraLock in FindObjectsByType<CameraMouseLock>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                cameraLock.enabled = false;
+                Destroy(cameraLock);
+            }
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
         }
         Bind(owner);
         if (scene.name != PlayerRoster.OverworldScene)
@@ -337,10 +350,7 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
         }
         if (clientId == _manager.LocalClientId)
         {
-            _recoveryDeadline = 0;
-            _retriedVersion = 0;
-            _recoveryError = null;
-            _recovering = false;
+            ResetRecoveryAttempt();
             _joining = false;
             _status = null;
         }
@@ -543,9 +553,13 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
                 : "Relay allocation joined, but the DTLS game connection to the host failed. Check UDP access and the Player log.";
             _joining = false;
             ClearNativeLeg();
-            bool closeRoom = wasHost && _explicitStop && _ownsRoom;
-            ReleaseRoom(closeRoom, preserveRoute: wasHost && !closeRoom);
-            ClearPartyState();
+            if (!wasHost && _explicitStop && _room != null && !_ownsRoom) ParkGuestRoom();
+            else
+            {
+                bool closeRoom = wasHost && _explicitStop && _ownsRoom;
+                ReleaseRoom(closeRoom, preserveRoute: wasHost && !closeRoom);
+                ClearPartyState();
+            }
         }
         PublishState();
     }
@@ -611,6 +625,7 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
             PublishState();
             return;
         }
+        if (host || !useRelay) ClearPartyState();
         _directConnection = _transport.ConnectionData;
         _explicitStop = false;
         ConfigureAndStart(host, useRelay, code);
@@ -620,6 +635,7 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
     {
         NetworkManager owner = _manager;
         string step = "Starting the native game connection";
+        bool preserveMembershipOnCancel = !host && _room != null;
         if (!_recovering) _status = null;
         _configuring = true;
         PublishState();
@@ -655,7 +671,15 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
                     {
                         step = "Joining the private Lobby (lobby.services.api.unity.com)";
                         var joined = await RelaySessionRoom.Join(_identity.ToString("N"), code, false);
-                        if (!CanStart(owner)) { LeaveRoom(joined.room); return; }
+                        bool savedRoom = _parkedRoomId == joined.room.Id;
+                        preserveMembershipOnCancel = savedRoom || !joined.createdMembership;
+                        if (!CanStart(owner))
+                        {
+                            if (!preserveMembershipOnCancel) LeaveRoom(joined.room);
+                            return;
+                        }
+                        if (!savedRoom) ClearPartyState();
+                        _parkedRoomId = null;
                         AdoptRoom(joined.room, false);
                         if (joined.route == null || joined.route.ended)
                             throw new InvalidOperationException("The host has ended this session.");
@@ -707,8 +731,12 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
                 if (_cancelStarting)
                 {
                     _status = null;
-                    ReleaseRoom(false);
-                    ClearPartyState();
+                    if (preserveMembershipOnCancel && _room != null) ParkGuestRoom();
+                    else if (_parkedRoomId == null)
+                    {
+                        ReleaseRoom(false);
+                        ClearPartyState();
+                    }
                 }
                 _cancelStarting = false;
                 PublishState();
@@ -768,8 +796,12 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
             _joining = false;
             _status = null;
             if (_manager.IsListening) _manager.Shutdown();
-            ReleaseRoom(false);
-            ClearPartyState();
+            if (_room != null && !_ownsRoom) ParkGuestRoom();
+            else
+            {
+                ReleaseRoom(false);
+                ClearPartyState();
+            }
         }
         else if (_configuring)
         {

@@ -1,6 +1,7 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.TextCore;
 using UnityEngine.UI;
 
 internal sealed class CabinVoteHud : MonoBehaviour
@@ -10,6 +11,7 @@ internal sealed class CabinVoteHud : MonoBehaviour
     Button _button;
     Image _panel;
     TMP_Text _label;
+    bool _promptUsesKerning;
     GameObject _check;
     GameObject _countdownOverlay;
     Image _countdownPanel;
@@ -46,6 +48,7 @@ internal sealed class CabinVoteHud : MonoBehaviour
         _button.onClick.AddListener(() => PlayerRoster.Local?.VoteForCabin(_cabin));
 
         _label = CreateLabel(rect, 27f);
+        _promptUsesKerning = _label.fontFeatures.Contains(OTL_FeatureTag.kern);
         _check = new GameObject("Vote ready check", typeof(RectTransform));
         var checkRect = (RectTransform)_check.transform;
         checkRect.SetParent(rect, false);
@@ -176,9 +179,19 @@ internal sealed class CabinVoteHud : MonoBehaviour
 
         _cabin = cabin;
         _displayedResult = _result;
-        _check.SetActive(ready);
+        if (ready != _check.activeSelf)
+        {
+            // Keep the original prompt kerning outside the ready state.
+            if (_promptUsesKerning)
+            {
+                if (ready) _label.fontFeatures.Remove(OTL_FeatureTag.kern);
+                else _label.fontFeatures.Add(OTL_FeatureTag.kern);
+            }
+            _label.characterSpacing = ready ? 4f : 0f;
+            _check.SetActive(ready);
+        }
         _button.enabled = _panel.raycastTarget = cabin != null;
-        _label.margin = ready ? new Vector4(30f, 0f, 0f, 0f) : Vector4.zero;
+        _label.margin = ready ? new Vector4(54f, 0f, 0f, 0f) : Vector4.zero;
         _label.text = _result ?? (ready ? "Vote ready!" : cabin != null ? $"Vote for {cabin.DisplayName}" : "");
         _panel.gameObject.SetActive(cabin != null || ready || _result != null);
     }

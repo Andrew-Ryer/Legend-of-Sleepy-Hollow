@@ -33,6 +33,7 @@ internal sealed class RelaySessionRoom
 
     internal string Id { get; }
     internal string Code { get; }
+    internal Guid PartyIdentity { get; }
     readonly string _player;
     static ILobbyService Service => LobbyService.Instance;
 
@@ -41,6 +42,10 @@ internal sealed class RelaySessionRoom
         Id = lobby.Id;
         Code = lobby.LobbyCode;
         _player = AuthenticationService.Instance.PlayerId;
+        LobbyPlayer member = lobby.Players.Find(player => player.Id == _player);
+        if (member == null || !Guid.TryParseExact(Value(member, Identity), "N", out Guid partyIdentity))
+            throw new InvalidOperationException("The private Lobby has no saved identity for this player.");
+        PartyIdentity = partyIdentity;
     }
 
     static PlayerDataObject Data(string value) => new(PlayerDataObject.VisibilityOptions.Member, value);
@@ -58,14 +63,47 @@ internal sealed class RelaySessionRoom
             new CreateLobbyOptions { IsPrivate = true, Player = Member(identity, route) }));
     }
 
-    internal static async Task<(RelaySessionRoom room, Route route)> Join(string identity, string code, bool byId)
+    internal static async Task<(RelaySessionRoom room, Route route, bool createdMembership)> Join(string identity, string code, bool byId)
     {
         Service.ConcurrencyControlEnabled = true;
         LobbyPlayer member = Member(identity);
-        Lobby lobby = byId
-            ? await Service.JoinLobbyByIdAsync(code, new JoinLobbyByIdOptions { Player = member })
-            : await Service.JoinLobbyByCodeAsync(code, new JoinLobbyByCodeOptions { Player = member });
-        return (new RelaySessionRoom(lobby), Head(lobby));
+        Lobby lobby;
+        // Join-by-ID can return an existing member via the SDK's own conflict handler.
+        bool createdMembership = !byId;
+        try
+        {
+            lobby = byId
+                ? await Service.JoinLobbyByIdAsync(code, new JoinLobbyByIdOptions { Player = member })
+                : await Service.JoinLobbyByCodeAsync(code, new JoinLobbyByCodeOptions { Player = member });
+        }
+        catch (LobbyServiceException error) when (error.Reason == LobbyExceptionReason.LobbyConflict)
+        {
+            lobby = await ReconnectMember(code, byId);
+            if (lobby == null) throw;
+            createdMembership = false;
+        }
+        if ((byId ? lobby.Id : lobby.LobbyCode) != code)
+            throw new InvalidOperationException("Lobby join returned a different session. Use the current host's code.");
+        return (new RelaySessionRoom(lobby), Head(lobby), createdMembership);
+    }
+
+    static async Task<Lobby> ReconnectMember(string code, bool byId)
+    {
+        List<string> joined = await Service.GetJoinedLobbiesAsync();
+        if (byId) return joined.Contains(code) ? await Service.ReconnectToLobbyAsync(code) : null;
+
+        // The conflict response does not identify the room. Match the exact
+        // invitation, never whichever room happens to be listed first.
+        for (int i = 0; i < joined.Count; i++)
+        {
+            if (i != 0) await Task.Delay(1250); // GetLobby is limited to one read per second.
+            Lobby candidate;
+            try { candidate = await Service.GetLobbyAsync(joined[i]); }
+            catch (LobbyServiceException error) when (error.Reason is LobbyExceptionReason.LobbyNotFound
+                or LobbyExceptionReason.EntityNotFound) { continue; }
+            if (candidate.LobbyCode == code) return await Service.ReconnectToLobbyAsync(candidate.Id);
+        }
+        return null;
     }
 
     internal Task<Lobby> Read() => Service.GetLobbyAsync(Id);
