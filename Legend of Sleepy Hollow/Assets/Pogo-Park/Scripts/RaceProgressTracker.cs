@@ -4,21 +4,15 @@ using System.Text;
 using Unity.Netcode;
 using UnityEngine;
 
-// Tracks player progress, leaderboard positions, and final points.
+// Tracks player progress, leaderboard positions, and final points via multiple points in the map
 public class RaceProgressTracker : MonoBehaviour
 {
-    enum ProgressAxis
-    {
-        X,
-        Y,
-        Z
-    }
-
     [SerializeField] Transform _spawnPoint;
     [SerializeField] Transform _finishPoint;
     [SerializeField] SpringTimer _springTimer;
     [SerializeField] PointsEventScript _pointsEventScript;
-    [SerializeField] ProgressAxis _progressAxis = ProgressAxis.Y;
+    [SerializeField] List<Transform> _routeWaypoints = new();
+    [SerializeField] bool _debugLogs;
 
     const float PrintIntervalSeconds = 1f;
 
@@ -29,6 +23,9 @@ public class RaceProgressTracker : MonoBehaviour
     readonly Dictionary<ulong, float> _finishTimes = new();
     readonly List<PlayerProgress> _rankedPlayers = new();
     readonly List<PlayerProgress> _finalPlayers = new();
+    Vector2[] _routePoints = System.Array.Empty<Vector2>();
+    float[] _routeDistances = System.Array.Empty<float>();
+    float _routeLength;
 
     public struct PlayerProgress
     {
@@ -75,6 +72,8 @@ public class RaceProgressTracker : MonoBehaviour
 
         if (_pointsEventScript == null)
             _pointsEventScript = FindFirstObjectByType<PointsEventScript>();
+
+        RebuildRoute();
     }
 
     void OnEnable()
@@ -104,13 +103,10 @@ public class RaceProgressTracker : MonoBehaviour
         if (networkManager == null || !networkManager.IsListening)
             return;
 
-        float startCoordinate = GetProgressCoordinate(_spawnPoint.position);
-        float finishCoordinate = GetProgressCoordinate(_finishPoint.position);
-
-        if (Mathf.Approximately(startCoordinate, finishCoordinate))
+        if (_routeLength <= Mathf.Epsilon)
             return;
 
-        CapturePlayerProgress(networkManager, startCoordinate, finishCoordinate);
+        CapturePlayerProgress(networkManager);
         RefreshRankedPlayers();
 
         if (_rankedPlayers.Count == 0)
@@ -125,7 +121,8 @@ public class RaceProgressTracker : MonoBehaviour
         if (networkManager.IsServer && Time.time >= _nextPrintTime)
         {
             _nextPrintTime = Time.time + PrintIntervalSeconds;
-            Debug.Log(BuildLiveLeaderboard());
+            if (_debugLogs)
+                Debug.Log(BuildLiveLeaderboard(), this);
         }
     }
 
@@ -187,10 +184,7 @@ public class RaceProgressTracker : MonoBehaviour
         });
     }
 
-    void CapturePlayerProgress(
-        NetworkManager networkManager,
-        float startCoordinate,
-        float finishCoordinate)
+    void CapturePlayerProgress(NetworkManager networkManager)
     {
         foreach (NetworkObject networkObject in
                  networkManager.SpawnManager.SpawnedObjectsList)
@@ -207,10 +201,7 @@ public class RaceProgressTracker : MonoBehaviour
 
             float progress = player.HasFinished
                 ? 100f
-                : Mathf.Min(
-                    99f,
-                    Mathf.InverseLerp(startCoordinate, finishCoordinate,
-                        GetProgressCoordinate(player.transform.position)) * 100f);
+                : Mathf.Min(99f, GetRouteProgress(player.transform.position) * 100f);
 
             PlayerRosterEntry? rosterEntry =
                 FindRosterEntry(clientId);
@@ -261,7 +252,6 @@ public class RaceProgressTracker : MonoBehaviour
         CaptureFinalProgress();
         AssignFinalPoints();
         RefreshRankedPlayers();
-
         _raceFinished = true;
         // On timeout SpringTimer has already entered its Finished state
         if (_springTimer.IsRunning)
@@ -270,7 +260,7 @@ public class RaceProgressTracker : MonoBehaviour
         if (allPlayersFinished && shouldLog)
             _springTimer.PlayVictorySound();
 
-        if (!shouldLog)
+        if (!shouldLog || !_debugLogs)
             return;
 
         StringBuilder message = new StringBuilder();
@@ -296,11 +286,110 @@ public class RaceProgressTracker : MonoBehaviour
             return;
         }
 
-        float startCoordinate = GetProgressCoordinate(_spawnPoint.position);
-        float finishCoordinate = GetProgressCoordinate(_finishPoint.position);
+        if (_routeLength > Mathf.Epsilon)
+            CapturePlayerProgress(networkManager);
+    }
 
-        if (!Mathf.Approximately(startCoordinate, finishCoordinate))
-            CapturePlayerProgress(networkManager, startCoordinate, finishCoordinate);
+    void RebuildRoute()
+    {
+        List<Vector2> points = new();
+
+        if (_spawnPoint != null)
+            AddRoutePoint(points, _spawnPoint.position);
+
+        if (_routeWaypoints != null)
+        {
+            foreach (Transform waypoint in _routeWaypoints)
+            {
+                if (waypoint != null)
+                    AddRoutePoint(points, waypoint.position);
+            }
+        }
+
+        if (_finishPoint != null)
+            AddRoutePoint(points, _finishPoint.position);
+
+        _routePoints = points.ToArray();
+        _routeDistances = new float[_routePoints.Length];
+        _routeLength = 0f;
+
+        for (int i = 1; i < _routePoints.Length; i++)
+        {
+            _routeLength += Vector2.Distance(_routePoints[i - 1], _routePoints[i]);
+            _routeDistances[i] = _routeLength;
+        }
+
+        if (_routeLength <= Mathf.Epsilon)
+        {
+            Debug.LogError("RaceProgressTracker needs Spawn Point, Finish Point, and a route with non-zero length in the XY plane.", this);
+        }
+    }
+
+    static void AddRoutePoint(List<Vector2> points, Vector3 position)
+    {
+        Vector2 point = new Vector2(position.x, position.y);
+
+        if (points.Count == 0 || (points[points.Count - 1] - point).sqrMagnitude > 0.0001f)
+            points.Add(point);
+    }
+
+    float GetRouteProgress(Vector3 worldPosition)
+    {
+        if (_routePoints.Length < 2 || _routeLength <= Mathf.Epsilon)
+            return 0f;
+
+        Vector2 position = new Vector2(worldPosition.x, worldPosition.y);
+        float closestDistanceSquared = float.PositiveInfinity;
+        float distanceAlongRoute = 0f;
+
+        for (int i = 0; i < _routePoints.Length - 1; i++)
+        {
+            Vector2 start = _routePoints[i];
+            Vector2 segment = _routePoints[i + 1] - start;
+            float segmentLengthSquared = segment.sqrMagnitude;
+            if (segmentLengthSquared <= Mathf.Epsilon)
+                continue;
+
+            float t = Mathf.Clamp01(Vector2.Dot(position - start, segment) / segmentLengthSquared);
+            Vector2 closestPoint = start + segment * t;
+            float distanceSquared = (position - closestPoint).sqrMagnitude;
+
+            if (distanceSquared >= closestDistanceSquared)
+                continue;
+
+            closestDistanceSquared = distanceSquared;
+            float segmentLength = Mathf.Sqrt(segmentLengthSquared);
+            distanceAlongRoute = _routeDistances[i] + t * segmentLength;
+        }
+
+        return Mathf.Clamp01(distanceAlongRoute / _routeLength);
+    }
+
+    void OnDrawGizmosSelected()
+    {
+        List<Vector3> points = new();
+        if (_spawnPoint != null)
+            points.Add(new Vector3(_spawnPoint.position.x, _spawnPoint.position.y, 0f));
+
+        if (_routeWaypoints != null)
+        {
+            foreach (Transform waypoint in _routeWaypoints)
+            {
+                if (waypoint != null)
+                    points.Add(new Vector3(waypoint.position.x, waypoint.position.y, 0f));
+            }
+        }
+
+        if (_finishPoint != null)
+            points.Add(new Vector3(_finishPoint.position.x, _finishPoint.position.y, 0f));
+
+        Gizmos.color = Color.cyan;
+        for (int i = 0; i < points.Count; i++)
+        {
+            Gizmos.DrawSphere(points[i], 0.45f);
+            if (i + 1 < points.Count)
+                Gizmos.DrawLine(points[i], points[i + 1]);
+        }
     }
 
     void AssignFinalPoints()
@@ -379,17 +468,6 @@ public class RaceProgressTracker : MonoBehaviour
         return roster != null
             ? roster.FindByClientId(clientId)
             : null;
-    }
-
-    float GetProgressCoordinate(Vector3 position)
-    {
-        return _progressAxis switch
-        {
-            ProgressAxis.X => position.x,
-            ProgressAxis.Y => position.y,
-            ProgressAxis.Z => position.z,
-            _ => position.y
-        };
     }
 
     string BuildLiveLeaderboard()

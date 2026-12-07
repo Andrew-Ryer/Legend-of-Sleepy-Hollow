@@ -3,7 +3,7 @@ using System;
 using Unity.Netcode;
 using UnityEngine;
 
-// Optional countdown timer for the PogoPark game.
+// Countdown timer for the PogoPark game
 [RequireComponent(typeof(NetworkObject))]
 public class SpringTimer : NetworkBehaviour
 {
@@ -12,6 +12,7 @@ public class SpringTimer : NetworkBehaviour
     [SerializeField] bool countdownTimer;
     [SerializeField, Min(0f)] float countdownTime = 3f;
     [SerializeField] TMP_Text timerText;
+    [SerializeField] bool _debugLogs;
 
     const byte Waiting = 0;
     const byte Countdown = 1;
@@ -123,10 +124,10 @@ public class SpringTimer : NetworkBehaviour
         {
             _lastLoggedSecond = remainingSeconds;
 
-            Debug.Log(
-                _state.Value == Countdown
-                    ? $"Game starts in: {remainingSeconds}"
-                    : $"Time remaining: {remainingSeconds}");
+            if (_debugLogs)
+            {
+                Debug.Log(_state.Value == Countdown ? $"Game starts in: {remainingSeconds}" : $"Time remaining: {remainingSeconds}", this);
+            }
         }
 
         if (_serverRemainingTime <= 0f)
@@ -152,7 +153,8 @@ public class SpringTimer : NetworkBehaviour
 
                 if (endGameWhenTimeRunsOut)
                 {
-                    Debug.Log("Game Over!");
+                    if (_debugLogs)
+                        Debug.Log("Game Over!", this);
                     Time.timeScale = 0f;
                 }
             }
