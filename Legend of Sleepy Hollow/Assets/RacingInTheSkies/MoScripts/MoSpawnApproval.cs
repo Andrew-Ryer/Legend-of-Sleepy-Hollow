@@ -7,8 +7,28 @@ using UnityEngine;
 public class MoSpawnApproval : MonoBehaviour
 {
     [SerializeField] private NetworkManager _networkManager;
-    [SerializeField] private SpawnManager _spawnManager;
+    [SerializeField] private MoSpawnManager _spawnManager;
 
+    [SerializeField] public GameObject bluePlanePrefab;
+    [SerializeField] public GameObject redPlanePrefab;
+    GameObject _chosenPlane;
+    
+    // index = 0 -> spawnpoint1 -> blue
+    // index = 1 -> spawnpoint2 -> red
+    // index = 2 -> spawnpoint3 -> blue
+    // index = 3 -> spawnpoint4 -> red
+    
+    /*if (closestIndex % 2 == 0)
+        {
+            _chosenPlane = Instantiate(bluePlanePrefab, position, Quaternion.identity);
+            NetworkObject bluePlane = _chosenPlane.gameObject.GetComponent<NetworkObject>();
+        }
+        else
+        {
+            _chosenPlane = Instantiate(redPlanePrefab, position, Quaternion.identity);
+            NetworkObject redPlane = _chosenPlane.gameObject.GetComponent<NetworkObject>();
+        }*/
+    
     private Action<NetworkManager.ConnectionApprovalRequest, NetworkManager.ConnectionApprovalResponse> _previousCallback;
 
     private Action<NetworkManager.ConnectionApprovalRequest, NetworkManager.ConnectionApprovalResponse> _ourCallback;
@@ -19,7 +39,7 @@ public class MoSpawnApproval : MonoBehaviour
             _networkManager = FindFirstObjectByType<NetworkManager>();
 
         if (_spawnManager == null)
-            _spawnManager = FindFirstObjectByType<SpawnManager>();
+            _spawnManager = FindFirstObjectByType<MoSpawnManager>();
     }
 
     private void OnEnable()

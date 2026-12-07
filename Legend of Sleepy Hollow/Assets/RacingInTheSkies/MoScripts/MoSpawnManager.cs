@@ -74,7 +74,7 @@ public class MoSpawnManager : MonoBehaviour
                 closestIndex = i;
             }
         }
-
+        
         return closestIndex;
     }
 
