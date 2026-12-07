@@ -5,40 +5,47 @@ using TMPro;
 
 public class ArcadeGameManager : NetworkBehaviour
 {
-    [Header("NetworkUI")]
-    [SerializeField] private GameObject networkUI;
+    [Header("Network Buttons UI")]
+    [SerializeField] private GameObject networkButtonsUI;
 
     [SerializeField] private Button hostButton;
     [SerializeField] private Button clientButton;
 
-    [Header("DefaultUI")]
+    [Header("Default UI")]
     [SerializeField] private GameObject defaultUI;
 
     [SerializeField] private TextMeshProUGUI gameTimerTMP;
+    [SerializeField] private TextMeshProUGUI repairedMachinesTMP;
 
-    [Header("PopUps")]
+    [Header("Spectator Camera")]
+    [SerializeField] private GameObject spectateCamera;
+
+    [Header("Notifications")]
     [SerializeField] private TextMeshProUGUI gameWonTMP;
     [SerializeField] private TextMeshProUGUI gameLoseTMP;
-
-    public TextMeshProUGUI availableArcadeMachineTMP;
-    public TextMeshProUGUI fixedArcadeMachineTMP;
-    public TextMeshProUGUI arcadeMachineAlreadyFixedTMP;
-
-    public TextMeshProUGUI flashlightLifeTMP;
-    public TextMeshProUGUI flashlightLifeDeadTMP;
-
     public TextMeshProUGUI playerDiedTMP;
 
-    [Header("Other Variables")]
-    private int requiredPlayers = 2;
-    private int requiredMachines = 6;
+    [Header("Game Properties")]
+    public int requiredPlayers = 1;
+    
+    [Header("Game Audio")]
+    [SerializeField] private AudioSource arcadeMusic;
+    [SerializeField] private AudioSource winTheme;
+    [SerializeField] private AudioSource loseTheme;
 
-    private NetworkVariable<float> gameTimer = new NetworkVariable<float>(300f);
+private bool endThemePlayed = false;
+
+    [Header("Other Variables")]
+    private NetworkVariable<int> totalMachines = new NetworkVariable<int>(0);
+    private NetworkVariable<int> fixedMachines = new NetworkVariable<int>(0);
+
+    public const float GameDuration = 300f;
+
+    private NetworkVariable<float> gameTimer = new NetworkVariable<float>(GameDuration);
 
     private NetworkVariable<bool> gameStarted = new NetworkVariable<bool>(false);
     private NetworkVariable<bool> gameEnded = new NetworkVariable<bool>(false);
     private NetworkVariable<bool> gameWon = new NetworkVariable<bool>(false);
-    private NetworkVariable<bool> allPlayersDied = new NetworkVariable<bool>(false);
 
     public bool GameStarted => gameStarted.Value;
     public bool GameEnded => gameEnded.Value;
@@ -46,118 +53,111 @@ public class ArcadeGameManager : NetworkBehaviour
 
     private void Awake()
     {
-        networkUI.SetActive(true);
-
-        hostButton.onClick.AddListener(HostStart);
-        clientButton.onClick.AddListener(ClientStart);
+        networkButtonsUI.SetActive(true);
 
         defaultUI.SetActive(false);
-        gameTimerTMP.text = gameTimer.Value.ToString("F0");
 
         gameWonTMP.gameObject.SetActive(false);
         gameLoseTMP.gameObject.SetActive(false);
 
-        availableArcadeMachineTMP.gameObject.SetActive(false);
-        availableArcadeMachineTMP.text = "Press E To Fix Arcade Machine";
-
-        fixedArcadeMachineTMP.gameObject.SetActive(false);
-        fixedArcadeMachineTMP.text = "Arcade Machine Fixed";
-
-        arcadeMachineAlreadyFixedTMP.gameObject.SetActive(false);
-        arcadeMachineAlreadyFixedTMP.text = "Arcade Machine Already Fixed";
-
         playerDiedTMP.gameObject.SetActive(false);
+
+        hostButton.onClick.AddListener(HostStart);
+        clientButton.onClick.AddListener(ClientStart);
     }
 
     private void Update()
     {
-        gameTimerTMP.text = gameTimer.Value.ToString("F0");
-
-        if (gameEnded.Value)
+        CheckSpectatorCamera();
+        GameEndAudio();
+        
+        if (!IsSpawned)
         {
-            if (gameWon.Value)
-            {
-                gameWonTMP.gameObject.SetActive(true);
-                gameWonTMP.text = "PLAYERS WON\nALL MACHINES HAVE BEEN FIXED";
-            }
-            else
-            {
-                gameLoseTMP.gameObject.SetActive(true);
+            return;
+        }
 
-                if (allPlayersDied.Value)
+        if (IsServer && !gameEnded.Value)
+        {
+            if (!gameStarted.Value)
+            {
+                if (NetworkManager.Singleton.ConnectedClientsIds.Count >= requiredPlayers)
                 {
-                    gameLoseTMP.text = "GAME OVER\nALL PLAYERS DIED";
-                }
-                else
-                {
-                    gameLoseTMP.text = "GAME OVER\nTIME RAN OUT";
+                    gameStarted.Value = true;
                 }
             }
-        }
-
-        if (!IsServer)
-        {
-            return;
-        }
-
-        if (gameEnded.Value)
-        {
-            return;
-        }
-
-        if (!gameStarted.Value)
-        {
-            if (NetworkManager.Singleton.ConnectedClientsIds.Count >= requiredPlayers)
+            
+            if (gameStarted.Value)
             {
-                gameStarted.Value = true;
-            }
+                gameTimer.Value -= Time.deltaTime;
 
-            return;
+                if (gameTimer.Value <= 0f)
+                {
+                    gameTimer.Value = 0f;
+
+                    gameWon.Value = false;
+                    gameEnded.Value = true;
+                }
+
+                CheckMachines();
+
+                CheckAllPlayerStatus();
+            }
         }
 
-        CheckMachines();
+        defaultUI.SetActive(gameStarted.Value || gameEnded.Value);
 
-        CheckAllPlayerStatus();
+        int minutes = Mathf.FloorToInt(gameTimer.Value / 60f);
+        int seconds = Mathf.FloorToInt(gameTimer.Value % 60f);
+
+        gameTimerTMP.text = $"{minutes:00}:{seconds:00}";
+
+        repairedMachinesTMP.text = $"Machines Fixed: {fixedMachines.Value}/{totalMachines.Value}";
 
         if (gameEnded.Value)
         {
+            gameWonTMP.gameObject.SetActive(gameWon.Value);
+            gameLoseTMP.gameObject.SetActive(!gameWon.Value);
+        }    
+    }
+    
+    private void CheckSpectatorCamera()
+    {
+        if (!IsSpawned || !IsClient)
+        {
             return;
-        }   
-
-        if (gameTimer.Value > 0f)
-        {
-            gameTimer.Value = Mathf.Max(0f, gameTimer.Value - Time.deltaTime);
         }
-
-        if (gameTimer.Value <= 0f)
+        NetworkObject localPlayer = NetworkManager.Singleton.LocalClient.PlayerObject;
+        
+        if (localPlayer == null || !localPlayer.IsSpawned)
         {
-            gameTimer.Value = 0f;
-
-            gameStarted.Value = false;
-            gameEnded.Value = true;
+            spectateCamera.SetActive(true);
+        }
+        else
+        {
+            spectateCamera.SetActive(false);
         }
     }
-
-    private void HostStart()
+    
+    private void GameEndAudio()
     {
-        if (NetworkManager.Singleton.StartHost())
+        if (!gameEnded.Value || endThemePlayed)
         {
-            networkUI.SetActive(false);
-
-            defaultUI.SetActive(true);
+            return;
+        }
+        
+        endThemePlayed = true;
+        
+        arcadeMusic.Stop();
+        
+        if (gameWon.Value)
+        {
+            winTheme.Play();
+        }
+        else
+        {
+            loseTheme.Play();
         }
     }
-
-    private void ClientStart()
-    {
-        if (NetworkManager.Singleton.StartClient())
-        {
-            networkUI.SetActive(false);
-
-            defaultUI.SetActive(true);
-        }
-    }
-
     public void CheckMachines()
     {
         if (!IsServer || !gameStarted.Value || gameEnded.Value)
@@ -167,21 +167,24 @@ public class ArcadeGameManager : NetworkBehaviour
 
         ArcadeMachine [] machines = FindObjectsByType<ArcadeMachine>(FindObjectsSortMode.None);
 
-        int fixedMachines = 0;
+        totalMachines.Value = machines.Length;
+
+        int repairedMachines = 0;
 
         foreach (ArcadeMachine machine in machines)
         {
-            if (machine.alreadyFixed)
+            if (machine.AlreadyFixed)
             {
-                fixedMachines++;
+                repairedMachines++;
             }
         }
 
-        if (machines.Length == requiredMachines && fixedMachines == requiredMachines)
+        fixedMachines.Value = repairedMachines;
+
+        if (totalMachines.Value > 0 && fixedMachines.Value >= totalMachines.Value)
         {
             gameWon.Value = true;
             gameEnded.Value = true;
-            gameStarted.Value = false;
         }
     }
 
@@ -203,12 +206,27 @@ public class ArcadeGameManager : NetworkBehaviour
                 alivePlayers++;
             }
         }
-        
+
         if (alivePlayers == 0)
         {
-            gameStarted.Value = false;
+            gameWon.Value = false;
             gameEnded.Value = true;
-            allPlayersDied.Value = true;
+        }
+    }
+
+    private void HostStart()
+    {
+        if (NetworkManager.Singleton.StartHost())
+        {
+            networkButtonsUI.SetActive(false);
+        }
+    }
+
+    private void ClientStart()
+    {
+        if (NetworkManager.Singleton.StartClient())
+        {
+            networkButtonsUI.SetActive(false);
         }
     }
 }
