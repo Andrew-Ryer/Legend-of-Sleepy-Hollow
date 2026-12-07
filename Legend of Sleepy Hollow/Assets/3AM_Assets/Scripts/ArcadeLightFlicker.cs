@@ -2,26 +2,26 @@ using UnityEngine;
 using Unity.Netcode;
 using System.Collections;
 
-public class ArcadeLightFlicker : NetworkBehaviour
+public class ArcadeLightsFlicker : NetworkBehaviour
 {
     [Header("Flickering Lights")]
-    [SerializeField] private float lightIntensity = 1f;
+    public float lightIntensity = 1f;
     private float startingIntensity;
-    
+
     private Light targetLight;
-    
-    private NetworkVariable<float> networkIntensity = new NetworkVariable<float>();
+
+    private NetworkVariable<float> networkLightIntensity = new NetworkVariable<float>();
 
     public override void OnNetworkSpawn()
     {
         if (IsServer)
         {
-            networkIntensity.Value = startingIntensity;
+            networkLightIntensity.Value = startingIntensity;
 
             StartCoroutine(FlickerRoutine());
         }
 
-        targetLight.intensity = networkIntensity.Value;
+        targetLight.intensity = networkLightIntensity.Value;
     }
 
     public override void OnNetworkDespawn()
@@ -40,7 +40,7 @@ public class ArcadeLightFlicker : NetworkBehaviour
     {
         if (IsSpawned)
         {
-            targetLight.intensity = networkIntensity.Value;
+            targetLight.intensity = networkLightIntensity.Value;
         }
     }
 
@@ -52,14 +52,14 @@ public class ArcadeLightFlicker : NetworkBehaviour
 
             if (randomNumber == 3)
             {
-                networkIntensity.Value = lightIntensity;
+                networkLightIntensity.Value = lightIntensity;
             }
             else
             {
-                networkIntensity.Value = startingIntensity;
+                networkLightIntensity.Value = startingIntensity;
             }
 
-            targetLight.intensity = networkIntensity.Value;
+            targetLight.intensity = networkLightIntensity.Value;
 
             yield return new WaitForSeconds(0.1f);
         }
