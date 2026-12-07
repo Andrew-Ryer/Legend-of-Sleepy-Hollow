@@ -14,7 +14,7 @@ public class SpringCameraFollow : MonoBehaviour
 {
     [SerializeField] CinemachineCamera _cinemachineCamera;
     [SerializeField] CinemachineTargetGroup _targetGroup;
-    [SerializeField] Transform _finishLine;
+    [SerializeField] Transform _middleTarget;
     [SerializeField] float _playerWeight = 1f;
     [SerializeField] float _playerRadius = 1f;
     [SerializeField] float _finishLineWeight = 1f;
@@ -49,8 +49,8 @@ public class SpringCameraFollow : MonoBehaviour
         _cinemachineCamera.Follow = _targetGroup.transform;
         _cinemachineCamera.LookAt = _targetGroup.transform;
 
-        if (_finishLine != null && _targetGroup.FindMember(_finishLine) < 0)
-            _targetGroup.AddMember(_finishLine, _finishLineWeight, _finishLineRadius);
+        if (_middleTarget != null && _targetGroup.FindMember(_middleTarget) < 0)
+            _targetGroup.AddMember(_middleTarget, _finishLineWeight, _finishLineRadius);
     }
 
     void Update()
