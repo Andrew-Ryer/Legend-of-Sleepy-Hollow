@@ -18,17 +18,6 @@ public class MoSpawnApproval : MonoBehaviour
     // index = 2 -> spawnpoint3 -> blue = +z
     // index = 3 -> spawnpoint4 -> red = -z
     
-    /*if (closestIndex % 2 == 0)
-        {
-            _chosenPlane = Instantiate(bluePlanePrefab, position, Quaternion.identity);
-            NetworkObject bluePlane = _chosenPlane.gameObject.GetComponent<NetworkObject>();
-        }
-        else
-        {
-            _chosenPlane = Instantiate(redPlanePrefab, position, Quaternion.identity);
-            NetworkObject redPlane = _chosenPlane.gameObject.GetComponent<NetworkObject>();
-        }*/
-    
     private Action<NetworkManager.ConnectionApprovalRequest, NetworkManager.ConnectionApprovalResponse> _previousCallback;
 
     private Action<NetworkManager.ConnectionApprovalRequest, NetworkManager.ConnectionApprovalResponse> _ourCallback;
@@ -76,24 +65,26 @@ public class MoSpawnApproval : MonoBehaviour
         }
         
         response.Approved = true;
-        response.CreatePlayerObject = true;
+        response.CreatePlayerObject = false;
         response.Position = moSpawnManager.GetSpawnPosition(request.ClientNetworkId);
         response.Rotation = Quaternion.identity;
         response.Pending = false;
         
         if (moSpawnManager.GetSpawnPosition(request.ClientNetworkId).z > 0)
         {
-            // _chosenPlane = Instantiate(bluePlanePrefab, moSpawnManager.GetSpawnPosition(request.ClientNetworkId), Quaternion.identity);
-            // NetworkObject bluePlane = _chosenPlane.gameObject.GetComponent<NetworkObject>();
+            _chosenPlane = Instantiate(bluePlanePrefab, moSpawnManager.GetSpawnPosition(request.ClientNetworkId), Quaternion.identity);
             Debug.Log("Spawning Blue Plane with Position" + response.Position);
+            Debug.Log(request.ClientNetworkId);
         }
         else
         {
-            // _chosenPlane = Instantiate(redPlanePrefab, moSpawnManager.GetSpawnPosition(request.ClientNetworkId), Quaternion.identity);
-            // NetworkObject redPlane = _chosenPlane.gameObject.GetComponent<NetworkObject>();
+            _chosenPlane = Instantiate(redPlanePrefab, moSpawnManager.GetSpawnPosition(request.ClientNetworkId), Quaternion.identity);
             Debug.Log("Spawning Red Plane with Position" + response.Position);
+            Debug.Log(request.ClientNetworkId);
         }
-
+        NetworkObject chosenPlane = _chosenPlane.gameObject.GetComponent<NetworkObject>();
+        Debug.Log(chosenPlane);
+        
         PlayerRoster.Local?.ServerEnsureEntry(request.ClientNetworkId);
     }
 }
