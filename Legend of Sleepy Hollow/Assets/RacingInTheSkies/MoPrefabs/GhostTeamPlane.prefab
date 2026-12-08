@@ -483,7 +483,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CameraFollow
   ShowTopMostFoldoutHeaderGroup: 1
-  cameraOffset: {x: -5, y: 1, z: 0}
+  cameraOffset: {x: -6, y: 2, z: 0}
 --- !u!114 &6922526007095287194
 MonoBehaviour:
   m_ObjectHideFlags: 0
