@@ -11099,8 +11099,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1007128f51f244b0ca03c0c998cd8e37, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MoSpawnApproval
-  _networkManager: {fileID: 773350616}
-  _spawnManager: {fileID: 238525399}
+  networkManager: {fileID: 0}
+  moSpawnManager: {fileID: 0}
   bluePlanePrefab: {fileID: 5812966747555088641, guid: ecdb5d747299a473696c5683bedba0f8, type: 3}
   redPlanePrefab: {fileID: 5812966747555088641, guid: 324ec5dfcb5bb406d8b9a0f035a56100, type: 3}
 --- !u!114 &238525399
@@ -36302,6 +36302,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SessionManager
   _networkManager: {fileID: 773350616}
   _transport: {fileID: 773350615}
+  _rosterPrefab: {fileID: 0}
 --- !u!4 &760199246
 Transform:
   m_ObjectHideFlags: 0

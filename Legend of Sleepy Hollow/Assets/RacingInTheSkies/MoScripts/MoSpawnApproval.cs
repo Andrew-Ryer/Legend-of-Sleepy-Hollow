@@ -82,8 +82,11 @@ public class MoSpawnApproval : MonoBehaviour
             Debug.Log("Spawning Red Plane with Position" + response.Position);
             Debug.Log(request.ClientNetworkId);
         }
+
         NetworkObject chosenPlane = _chosenPlane.gameObject.GetComponent<NetworkObject>();
+        chosenPlane.SpawnAsPlayerObject(request.ClientNetworkId);
         Debug.Log(chosenPlane);
+        
         
         PlayerRoster.Local?.ServerEnsureEntry(request.ClientNetworkId);
     }
