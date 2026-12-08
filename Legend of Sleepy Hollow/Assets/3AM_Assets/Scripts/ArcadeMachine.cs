@@ -5,7 +5,6 @@ public class ArcadeMachine : NetworkBehaviour
 {
     [Header("ArcadeMachine Properties")]
     [SerializeField] private Transform monsterSpawnPoint;
-
     [SerializeField] private GameObject monster;
 
     private NetworkVariable<bool> machineFixed = new NetworkVariable<bool>(false);
@@ -19,7 +18,7 @@ public class ArcadeMachine : NetworkBehaviour
     [Header("Repair Properties")]
     private float requiredRepair = 5f;
     private float repairAmount = 0.2f;
-    private float repairReduction = 0.4f;
+    private float repairReduction = 0.1f;
     private float lastRepairPress;
     private float repairStartTime;
 
@@ -85,14 +84,21 @@ public class ArcadeMachine : NetworkBehaviour
         }
     }
 
-    private void SpawnMonster()
+    public bool SpawnMonster()
     {
+        if (!IsServer || !IsSpawned || AlreadyFixed || gameManager == null || !gameManager.GameStarted || gameManager.GameEnded || monster == null || monsterSpawnPoint == null)
+        {
+            return false;
+        }
+
         GameObject enemy = Instantiate(monster, monsterSpawnPoint.position, monsterSpawnPoint.rotation);
 
         enemy.GetComponent<NetworkObject>().Spawn();
+
+        return true;
     }
 
-    public void RepairMachine()
+    public void RepairMachine(ulong clientId)
     {
         if (!IsServer || AlreadyFixed)
         {
@@ -100,6 +106,11 @@ public class ArcadeMachine : NetworkBehaviour
         }
 
         if (gameManager == null || !gameManager.GameStarted || gameManager.GameEnded)
+        {
+            return;
+        }
+
+        if (PlayerRoster.Local == null || !PlayerRoster.Local.FindByClientId(clientId).HasValue)
         {
             return;
         }
@@ -127,7 +138,7 @@ public class ArcadeMachine : NetworkBehaviour
         if (repairProgress.Value >= requiredRepair && repairTime >= 5f)
         {
             machineFixed.Value = true;
-
+            gameManager.AwardMachinePoints(clientId);
             gameManager.CheckMachines();
         }
     }
@@ -146,10 +157,10 @@ public class ArcadeMachine : NetworkBehaviour
     }
 
     private void PlayFixedSound(bool previousValue, bool newValue)
-{
-    if (!previousValue && newValue)
     {
-        fixedSound.Play();
+        if (!previousValue && newValue && fixedSound != null)
+        {
+            fixedSound.Play();
+        }
     }
-}
 }

@@ -1,6 +1,7 @@
 using UnityEngine;
-using UnityEngine.UI;
 using Unity.Netcode;
+using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 
 public class ArcadeGameManager : NetworkBehaviour
@@ -8,12 +9,8 @@ public class ArcadeGameManager : NetworkBehaviour
     [Header("Network Buttons UI")]
     [SerializeField] private GameObject networkButtonsUI;
 
-    [SerializeField] private Button hostButton;
-    [SerializeField] private Button clientButton;
-
     [Header("Default UI")]
     [SerializeField] private GameObject defaultUI;
-
     [SerializeField] private TextMeshProUGUI gameTimerTMP;
     [SerializeField] private TextMeshProUGUI repairedMachinesTMP;
 
@@ -26,20 +23,34 @@ public class ArcadeGameManager : NetworkBehaviour
     public TextMeshProUGUI playerDiedTMP;
 
     [Header("Game Properties")]
-    public int requiredPlayers = 1;
-    
+    public int requiredPlayers = 2;
+    public const float GameDuration = 300f;
+
+    [Header("Arcade Player Prefabs")]
+    [SerializeField] private GameObject mortalPrefab;
+    [SerializeField] private GameObject ghostPrefab;
+
+    [Header("Arcade Spawn Points")]
+    [SerializeField] private Transform mortalSpawnPoint;
+    [SerializeField] private Transform ghostSpawnPoint;
+
     [Header("Game Audio")]
     [SerializeField] private AudioSource arcadeMusic;
     [SerializeField] private AudioSource winTheme;
     [SerializeField] private AudioSource loseTheme;
 
-private bool endThemePlayed = false;
+    [Header("Overworld Return Properties")]
+    [SerializeField] private float returnDelay = 5f;
 
     [Header("Other Variables")]
+    private bool endThemePlayed = false;
+    private bool localPlayerSpawned = false;
+    private bool returningToOverworld = false;
+
+    private HashSet<ulong> spawnedPlayers = new HashSet<ulong>();
+
     private NetworkVariable<int> totalMachines = new NetworkVariable<int>(0);
     private NetworkVariable<int> fixedMachines = new NetworkVariable<int>(0);
-
-    public const float GameDuration = 300f;
 
     private NetworkVariable<float> gameTimer = new NetworkVariable<float>(GameDuration);
 
@@ -53,24 +64,42 @@ private bool endThemePlayed = false;
 
     private void Awake()
     {
-        networkButtonsUI.SetActive(true);
-
+        networkButtonsUI.SetActive(false);
         defaultUI.SetActive(false);
+        spectateCamera.SetActive(false);
 
         gameWonTMP.gameObject.SetActive(false);
         gameLoseTMP.gameObject.SetActive(false);
-
         playerDiedTMP.gameObject.SetActive(false);
+    }
 
-        hostButton.onClick.AddListener(HostStart);
-        clientButton.onClick.AddListener(ClientStart);
+    public override void OnNetworkSpawn()
+    {
+        base.OnNetworkSpawn();
+
+        if (IsServer)
+        {
+            gameTimer.Value = GameDuration;
+
+            totalMachines.Value = FindObjectsByType<ArcadeMachine>(FindObjectsSortMode.None).Length;
+        }
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        StopAllCoroutines();
+
+        spawnedPlayers.Clear();
+
+        localPlayerSpawned = false;
+        returningToOverworld = false;
+        endThemePlayed = false;
+
+        base.OnNetworkDespawn();
     }
 
     private void Update()
     {
-        CheckSpectatorCamera();
-        GameEndAudio();
-        
         if (!IsSpawned)
         {
             return;
@@ -78,14 +107,17 @@ private bool endThemePlayed = false;
 
         if (IsServer && !gameEnded.Value)
         {
+            SpawnArcadePlayers();
+
             if (!gameStarted.Value)
             {
-                if (NetworkManager.Singleton.ConnectedClientsIds.Count >= requiredPlayers)
+                if (AllPlayersSpawned())
                 {
                     gameStarted.Value = true;
+
                 }
             }
-            
+
             if (gameStarted.Value)
             {
                 gameTimer.Value -= Time.deltaTime;
@@ -104,6 +136,85 @@ private bool endThemePlayed = false;
             }
         }
 
+        CheckSpectatorCamera();
+
+        GameEndAudio();
+
+        UpdateGameUI();
+
+        CheckReturnToOverworld();
+    }
+
+    private void SpawnArcadePlayers()
+    {
+        if (!IsServer || PlayerRoster.Local == null)
+        {
+            return;
+        }
+
+        foreach (ulong clientId in NetworkManager.Singleton.ConnectedClientsIds)
+        {
+            if (spawnedPlayers.Contains(clientId))
+            {
+                continue;
+            }
+
+            var playerEntry = PlayerRoster.Local.FindByClientId(clientId);
+
+            if (!playerEntry.HasValue)
+            {
+                continue;
+            }
+
+            bool isMortal = playerEntry.Value.Team == GameTeam.Mortal;
+
+            GameObject playerPrefab = isMortal ? mortalPrefab : ghostPrefab;
+
+            Transform spawnPoint = isMortal ? mortalSpawnPoint : ghostSpawnPoint;
+
+
+            NetworkObject oldPlayer = NetworkManager.Singleton.ConnectedClients[clientId].PlayerObject;
+
+            if (oldPlayer != null && oldPlayer.IsSpawned)
+            {
+                oldPlayer.Despawn(true);
+            }
+
+            GameObject newPlayer = Instantiate(playerPrefab, spawnPoint.position, spawnPoint.rotation);
+
+            newPlayer.GetComponent<NetworkObject>().SpawnAsPlayerObject(clientId, true);
+
+            spawnedPlayers.Add(clientId);
+        }
+    }
+
+    private bool AllPlayersSpawned()
+    {
+        if (NetworkManager.Singleton.ConnectedClientsIds.Count < requiredPlayers)
+        {
+            return false;
+        }
+
+        foreach (ulong clientId in NetworkManager.Singleton.ConnectedClientsIds)
+        {
+            if (!spawnedPlayers.Contains(clientId))
+            {
+                return false;
+            }
+
+            NetworkObject player = NetworkManager.Singleton.ConnectedClients[clientId].PlayerObject;
+
+            if (player == null || !player.IsSpawned)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private void UpdateGameUI()
+    {
         defaultUI.SetActive(gameStarted.Value || gameEnded.Value);
 
         int minutes = Mathf.FloorToInt(gameTimer.Value / 60f);
@@ -113,42 +224,48 @@ private bool endThemePlayed = false;
 
         repairedMachinesTMP.text = $"Machines Fixed: {fixedMachines.Value}/{totalMachines.Value}";
 
-        if (gameEnded.Value)
-        {
-            gameWonTMP.gameObject.SetActive(gameWon.Value);
-            gameLoseTMP.gameObject.SetActive(!gameWon.Value);
-        }    
+        gameWonTMP.gameObject.SetActive(gameEnded.Value && gameWon.Value);
+
+        gameLoseTMP.gameObject.SetActive(gameEnded.Value && !gameWon.Value);
     }
-    
+
     private void CheckSpectatorCamera()
     {
-        if (!IsSpawned || !IsClient)
-        {
-            return;
-        }
-        NetworkObject localPlayer = NetworkManager.Singleton.LocalClient.PlayerObject;
-        
-        if (localPlayer == null || !localPlayer.IsSpawned)
-        {
-            spectateCamera.SetActive(true);
-        }
-        else
+        if (!IsSpawned || !IsClient || !GameStarted)
         {
             spectateCamera.SetActive(false);
+
+            return;
         }
+
+        ArcadePlayer[] players = FindObjectsByType<ArcadePlayer>(FindObjectsSortMode.None);
+
+        foreach (ArcadePlayer player in players)
+        {
+            if (player.IsSpawned && player.IsOwner)
+            {
+                localPlayerSpawned = true;
+
+                spectateCamera.SetActive(false);
+
+                return;
+            }
+        }
+
+        spectateCamera.SetActive(localPlayerSpawned);
     }
-    
+
     private void GameEndAudio()
     {
         if (!gameEnded.Value || endThemePlayed)
         {
             return;
         }
-        
+
         endThemePlayed = true;
-        
+
         arcadeMusic.Stop();
-        
+
         if (gameWon.Value)
         {
             winTheme.Play();
@@ -157,7 +274,14 @@ private bool endThemePlayed = false;
         {
             loseTheme.Play();
         }
+
+        if (IsClient)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
     }
+
     public void CheckMachines()
     {
         if (!IsServer || !gameStarted.Value || gameEnded.Value)
@@ -165,7 +289,7 @@ private bool endThemePlayed = false;
             return;
         }
 
-        ArcadeMachine [] machines = FindObjectsByType<ArcadeMachine>(FindObjectsSortMode.None);
+        ArcadeMachine[] machines = FindObjectsByType<ArcadeMachine>(FindObjectsSortMode.None);
 
         totalMachines.Value = machines.Length;
 
@@ -195,7 +319,7 @@ private bool endThemePlayed = false;
             return;
         }
 
-        ArcadePlayer [] players = FindObjectsByType<ArcadePlayer>(FindObjectsSortMode.None);
+        ArcadePlayer[] players = FindObjectsByType<ArcadePlayer>(FindObjectsSortMode.None);
 
         int alivePlayers = 0;
 
@@ -214,19 +338,56 @@ private bool endThemePlayed = false;
         }
     }
 
-    private void HostStart()
+    public void AwardMachinePoints(ulong clientId)
     {
-        if (NetworkManager.Singleton.StartHost())
+        if (!IsServer || PlayerRoster.Local == null)
         {
-            networkButtonsUI.SetActive(false);
+            return;
         }
+
+        var player = PlayerRoster.Local.FindByClientId(clientId);
+
+        if (!player.HasValue)
+        {
+            return;
+        }
+
+        PlayerRoster.AddPoints(player.Value.PlayerId, 10);
+
+
     }
 
-    private void ClientStart()
+    private void CheckReturnToOverworld()
     {
-        if (NetworkManager.Singleton.StartClient())
+        if (!IsSpawned || !IsServer || !gameEnded.Value || returningToOverworld)
         {
-            networkButtonsUI.SetActive(false);
+            return;
         }
+
+        returningToOverworld = true;
+
+        StartCoroutine(ReturnToOverworld());
+    }
+
+    private IEnumerator ReturnToOverworld()
+    {
+        yield return new WaitForSecondsRealtime(returnDelay);
+
+        if (!IsSpawned || !IsServer)
+        {
+            yield break;
+        }
+
+        if (PlayerRoster.Local == null || !PlayerRoster.Local.IsSpawned)
+        {
+
+            returningToOverworld = false;
+
+            yield break;
+        }
+
+        Time.timeScale = 1f;
+
+        PlayerRoster.ReturnToOverworld();
     }
 }
