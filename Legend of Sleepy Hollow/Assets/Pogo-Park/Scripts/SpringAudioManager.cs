@@ -23,6 +23,8 @@ public class SpringAudioManager : MonoBehaviour
     [SerializeField] AudioClip _countdownGo;
     [SerializeField] AudioClip _playerFinished;
     [SerializeField] AudioClip _victory;
+    [SerializeField] AudioClip _raceIncomplete;
+    [SerializeField] AudioClip _noPlayersFinished;
 
     [FormerlySerializedAs("_hazardRespawn")]
     [SerializeField] AudioClip _error;
@@ -124,7 +126,11 @@ public class SpringAudioManager : MonoBehaviour
             return;
         }
 
-        AudioSource source = CreateSource("Spring Charge Loop", player, _springChargeLoop, true);
+        AudioSource source = CreateSource(
+            "Spring Charge Loop",
+            player,
+            _springChargeLoop,
+            true);
 
         _chargeLoops[playerId] = source;
         source.Play();
@@ -150,9 +156,14 @@ public class SpringAudioManager : MonoBehaviour
             return;
         }
 
-        AudioSource source = CreateSource("Saw Spin Loop", saw, _sawSpinLoop, true);
+        AudioSource source = CreateSource(
+            "Saw Spin Loop",
+            saw,
+            _sawSpinLoop,
+            true);
 
-        source.volume = (_effectsVolume / 100f) * _sawSpinVolumeMultiplier;
+        source.volume =
+            (_effectsVolume / 100f) * _sawSpinVolumeMultiplier;
 
         _sawLoops[sawId] = source;
         source.Play();
@@ -189,10 +200,14 @@ public class SpringAudioManager : MonoBehaviour
         if (clip == null)
             clip = _jump;
 
-        // Lower pitch makes the powered jump sound deeper and longer
+        // Lower pitch makes the powered jump sound deeper and longer.
         float pitch = powered ? 0.75f : 1f;
 
-        PlayOneShot(clip, position, powered ? "Powered Jump" : "Jump", pitch);
+        PlayOneShot(
+            clip,
+            position,
+            powered ? "Powered Jump" : "Jump",
+            pitch);
     }
 
     public void PlayBoostReady(Vector3 position)
@@ -220,17 +235,32 @@ public class SpringAudioManager : MonoBehaviour
 
     public void PlayCountdownStart()
     {
-        PlayOneShot(_countdownStart, transform.position, "Countdown Start", 1f, false);
+        PlayOneShot(
+            _countdownStart,
+            transform.position,
+            "Countdown Start",
+            1f,
+            false);
     }
 
     public void PlayCountdownTick()
     {
-        PlayOneShot(_countdownTick, transform.position, "Countdown Tick", 1f, false);
+        PlayOneShot(
+            _countdownTick,
+            transform.position,
+            "Countdown Tick",
+            1f,
+            false);
     }
 
     public void PlayCountdownGo()
     {
-        PlayOneShot(_countdownGo, transform.position, "Countdown Go", 1f, false);
+        PlayOneShot(
+            _countdownGo,
+            transform.position,
+            "Countdown Go",
+            1f,
+            false);
     }
 
     public void PlayPlayerFinished(Vector3 position)
@@ -240,7 +270,32 @@ public class SpringAudioManager : MonoBehaviour
 
     public void PlayVictory()
     {
-        PlayOneShot(_victory, transform.position, "Victory", 1f, false);
+        PlayOneShot(
+            _victory,
+            transform.position,
+            "Victory",
+            1f,
+            false);
+    }
+
+    public void PlayRaceIncomplete()
+    {
+        PlayOneShot(
+            _raceIncomplete,
+            transform.position,
+            "Race Incomplete",
+            1f,
+            false);
+    }
+
+    public void PlayNoPlayersFinished()
+    {
+        PlayOneShot(
+            _noPlayersFinished,
+            transform.position,
+            "No Players Finished",
+            1f,
+            false);
     }
 
     public void PlayError(Vector3 position)
@@ -302,7 +357,11 @@ public class SpringAudioManager : MonoBehaviour
         return GetClipAt(clips, PickRandomIndex(clips));
     }
 
-    AudioSource CreateSource(string objectName, Transform parent, AudioClip clip, bool loop)
+    AudioSource CreateSource(
+        string objectName,
+        Transform parent,
+        AudioClip clip,
+        bool loop)
     {
         GameObject soundObject = new GameObject(objectName);
 
@@ -323,7 +382,12 @@ public class SpringAudioManager : MonoBehaviour
         return source;
     }
 
-    void PlayOneShot(AudioClip clip, Vector3 position, string objectName, float pitch = 1f, bool spatial = true)
+    void PlayOneShot(
+        AudioClip clip,
+        Vector3 position,
+        string objectName,
+        float pitch = 1f,
+        bool spatial = true)
     {
         if (clip == null)
             return;
