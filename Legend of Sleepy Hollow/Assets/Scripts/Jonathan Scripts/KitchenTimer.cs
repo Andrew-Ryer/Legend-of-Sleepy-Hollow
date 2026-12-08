@@ -13,10 +13,7 @@ public class KitchenTimer : NetworkBehaviour
     public NetworkVariable<int> allScores = new NetworkVariable<int>();
     [SerializeField] public TextMeshProUGUI textMeshProUGUI;
     private int RNG;
-
-    // For building
-    [SerializeField] private bool pointsAwarded;
-
+    private bool pointsAwarded = false;
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     public override void OnNetworkSpawn()
     {
@@ -66,6 +63,7 @@ public class KitchenTimer : NetworkBehaviour
 
     public void CheckWinner()
     {
+
         if (!IsServer) return;
 
         WaterGun_KF[] playerTotal = FindObjectsByType<WaterGun_KF>(FindObjectsSortMode.None);
@@ -97,7 +95,7 @@ public class KitchenTimer : NetworkBehaviour
             Debug.Log("We need a tiebreaker");
             RNG = Random.Range(0, tieBreakerChecker.Count);
             Debug.Log(RNG);
-            winnerId = (ulong)RNG;
+            winnerId = tieBreakerChecker[RNG].OwnerClientId;
             winnerClientTieBreakerRpc(winnerId, highestScore);
 
         } else
@@ -111,7 +109,7 @@ public class KitchenTimer : NetworkBehaviour
     {
         textMeshProUGUI.gameObject.SetActive(true);
         var entry = PlayerRoster.Local?.FindByClientId(winnerId);
-        textMeshProUGUI.text = "Our Winner... " + (entry.HasValue ? entry.Value.Username : "Player " + winnerId) + ". Their score was: " + highestScore;
+        textMeshProUGUI.text = "Our Winner... " + entry.Value.Username + ". Their score was: " + highestScore;
         AwardWinnerPoints(winnerId);
     }
 
@@ -121,7 +119,7 @@ public class KitchenTimer : NetworkBehaviour
         textMeshProUGUI.gameObject.SetActive(true);
         var entry = PlayerRoster.Local?.FindByClientId(winnerId);
         //textMeshProUGUI.text = "Our Winner... Player " + winnerId + ". Their score was: " + highestScore;
-        textMeshProUGUI.text = "TIE BREAKER! \n Through decision...The winner is: " + (entry.HasValue ? entry.Value.Username : "Player " + winnerId) + ". \n Tiebreaker score was: " + highestScore;
+        textMeshProUGUI.text = "TIE BREAKER! \n Through decision...The winner is: " + entry.Value.Username + ". \n Tiebreaker score was: " + highestScore;
         AwardWinnerPoints(winnerId);
     }
 
@@ -145,7 +143,9 @@ public class KitchenTimer : NetworkBehaviour
         yield return new WaitForSeconds(1f);
         var entry = PlayerRoster.Local?.FindByClientId(winnerClientId);
         if (!entry.HasValue)
+        {
             yield break;
+        }
         pointsAwarded = true;
         PlayerRoster.AddPoints(entry.Value.PlayerId, 10);
         Debug.Log($"Awarded 10 points to {entry.Value.Username}");

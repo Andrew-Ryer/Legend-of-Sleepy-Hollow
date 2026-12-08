@@ -3,34 +3,46 @@ using Unity.Netcode;
 using UnityEngine;
 
 // Script for a disappearing platform obstacle that disappears when stood on and returns after a brief moment
+// Reworked to have a bit of a shake, and it will still have colliders so someone can stand on it while falling
 [RequireComponent(typeof(NetworkObject), typeof(Rigidbody))]
 public class SpringDisappearingPlatformScript : NetworkBehaviour
 {
     [Header("Platform")]
-    [SerializeField] GameObject _disappearObject;
-    [SerializeField] BoxCollider _standSensor;
+    [SerializeField] private GameObject _disappearObject;
+    [SerializeField] private BoxCollider _standSensor;
 
-    [Header("Timing")]
-    [SerializeField, Min(0f)] float _timeBeforeDisappearing = 3f;
-    [SerializeField, Min(0f)] float _timeUntilRespawn = 3f;
+    [Header("Warning Shake")]
+    [SerializeField, Min(0f)] private float _timeBeforeShake = 1f;
+    [SerializeField, Min(0f)] private float _shakeDuration = 2f;
+    [SerializeField, Min(0f)] private float _shakeDistance = 0.06f;
+    [SerializeField, Min(0.1f)] private float _shakesPerSecond = 8f;
+    [SerializeField, Min(0f)] private float _verticalShakeDistance = 0.04f;
+    [SerializeField, Min(0.1f)] private float _verticalShakesPerSecond = 10f;
 
-    readonly NetworkVariable<bool> _isHidden = new NetworkVariable<bool>(
-        false,
-        NetworkVariableReadPermission.Everyone,
-        NetworkVariableWritePermission.Server);
+    [Header("Fall and Respawn")]
+    [SerializeField, Min(0f)] private float _fallDuration = 3f;
+    [SerializeField, Min(0f)] private float _fallDistance = 8f;
+    [SerializeField, Min(0f)] private float _timeUntilRespawn = 3f;
 
-    Renderer[] _platformRenderers;
-    Collider[] _platformColliders;
-    Rigidbody _body;
-    Coroutine _disappearSequence;
+    private readonly NetworkVariable<bool> _isHidden = new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
-    void Awake()
+    private Renderer[] _platformRenderers;
+    private Collider[] _platformColliders;
+    private Rigidbody _body;
+    private Coroutine _sequence;
+    private Vector3 _homePosition;
+    private Quaternion _homeRotation;
+    private Vector3 _shakeAxis;
+
+    private void Awake()
     {
         _body = GetComponent<Rigidbody>();
 
-        // The platform stays in place; the script disables its solid collider.
-        _body.useGravity = false;
-        _body.isKinematic = true;
+        if (_disappearObject == null)
+            _disappearObject = gameObject;
+
+        _platformRenderers = _disappearObject.GetComponentsInChildren<Renderer>(true);
+        _platformColliders = _disappearObject.GetComponentsInChildren<Collider>(true);
 
         if (_standSensor == null)
         {
@@ -39,19 +51,23 @@ public class SpringDisappearingPlatformScript : NetworkBehaviour
             return;
         }
 
-        if (_disappearObject == null)
-            _disappearObject = gameObject;
-
-        _platformRenderers =
-            _disappearObject.GetComponentsInChildren<Renderer>(true);
-
-        _platformColliders =
-            _disappearObject.GetComponentsInChildren<Collider>(true);
+        // MovePosition keeps this as a kinematic platform throughout the fall
+        // Its solid colliders remain enabled, so players can ride it down
+        _body.useGravity = false;
+        _body.isKinematic = true;
     }
 
     public override void OnNetworkSpawn()
     {
         _isHidden.OnValueChanged += OnHiddenChanged;
+
+        if (IsServer)
+        {
+            _homePosition = transform.position;
+            _homeRotation = transform.rotation;
+            _shakeAxis = _homeRotation * Vector3.right;
+        }
+
         ApplyHiddenState(_isHidden.Value);
     }
 
@@ -59,16 +75,16 @@ public class SpringDisappearingPlatformScript : NetworkBehaviour
     {
         _isHidden.OnValueChanged -= OnHiddenChanged;
 
-        if (_disappearSequence != null)
+        if (_sequence != null)
         {
-            StopCoroutine(_disappearSequence);
-            _disappearSequence = null;
+            StopCoroutine(_sequence);
+            _sequence = null;
         }
     }
 
-    void OnTriggerEnter(Collider other)
+    private void OnTriggerEnter(Collider other)
     {
-        if (!IsSpawned || !IsServer || _isHidden.Value || _disappearSequence != null)
+        if (!IsSpawned || !IsServer || _isHidden.Value || _sequence != null)
             return;
 
         SpringPlayerMovementInput player =
@@ -77,42 +93,117 @@ public class SpringDisappearingPlatformScript : NetworkBehaviour
         if (player == null || !player.IsSpawned)
             return;
 
-        // The first player contact starts the full disappear/respawn cycle.
-        _disappearSequence = StartCoroutine(DisappearAndRespawn());
+        _sequence = StartCoroutine(DisappearAndRespawn());
     }
 
-    IEnumerator DisappearAndRespawn()
+    private IEnumerator DisappearAndRespawn()
     {
-        yield return new WaitForSeconds(_timeBeforeDisappearing);
+        // Stay still for one second and then shake for the two seconds left
+        if (_timeBeforeShake > 0f)
+            yield return new WaitForSeconds(_timeBeforeShake);
 
         if (!IsSpawned || !IsServer)
         {
-            _disappearSequence = null;
+            _sequence = null;
+            yield break;
+        }
+
+        yield return ShakePlatform();
+
+        if (!IsSpawned || !IsServer)
+        {
+            _sequence = null;
+            yield break;
+        }
+
+        // Fall for the configured duration; the body stays kinematic and all solid colliders stay enabled while MovePosition carries the platform
+        if (_fallDuration > 0f)
+            yield return FallPlatform();
+
+        if (!IsSpawned || !IsServer)
+        {
+            _sequence = null;
             yield break;
         }
 
         _isHidden.Value = true;
         ApplyHiddenState(true);
 
-        yield return new WaitForSeconds(_timeUntilRespawn);
+        if (_timeUntilRespawn > 0f)
+            yield return new WaitForSeconds(_timeUntilRespawn);
 
         if (!IsSpawned || !IsServer)
         {
-            _disappearSequence = null;
+            _sequence = null;
             yield break;
         }
 
+        ResetToHome();
         _isHidden.Value = false;
         ApplyHiddenState(false);
-        _disappearSequence = null;
+        _sequence = null;
     }
 
-    void OnHiddenChanged(bool previousValue, bool newValue)
+    private IEnumerator ShakePlatform()
+    {
+        float elapsed = 0f;
+
+        while (elapsed < _shakeDuration)
+        {
+            float offset = Mathf.Sin(elapsed * _shakesPerSecond * Mathf.PI * 2f) * _shakeDistance;
+            float verticalOffset = Mathf.Sin(elapsed * _verticalShakesPerSecond * Mathf.PI * 2f) * _verticalShakeDistance;
+
+            _body.MovePosition(_homePosition + _shakeAxis * offset + Vector3.up * verticalOffset);
+            _body.MoveRotation(_homeRotation);
+
+            yield return new WaitForFixedUpdate();
+            elapsed += Time.fixedDeltaTime;
+        }
+
+        _body.MovePosition(_homePosition);
+        _body.MoveRotation(_homeRotation);
+        yield return new WaitForFixedUpdate();
+    }
+
+    private IEnumerator FallPlatform()
+    {
+        float elapsed = 0f;
+
+        while (elapsed < _fallDuration)
+        {
+            float progress = Mathf.Clamp01(elapsed / _fallDuration);
+            float easedProgress = progress * progress;
+            Vector3 fallPosition = _homePosition + Vector3.down * (_fallDistance * easedProgress);
+
+            _body.MovePosition(fallPosition);
+            _body.MoveRotation(_homeRotation);
+
+            yield return new WaitForFixedUpdate();
+            elapsed += Time.fixedDeltaTime;
+        }
+
+        _body.MovePosition(_homePosition + Vector3.down * _fallDistance);
+        _body.MoveRotation(_homeRotation);
+        yield return new WaitForFixedUpdate();
+    }
+
+    private void ResetToHome()
+    {
+        _body.position = _homePosition;
+        _body.rotation = _homeRotation;
+        _body.linearVelocity = Vector3.zero;
+        _body.angularVelocity = Vector3.zero;
+        _body.useGravity = false;
+        _body.isKinematic = true;
+        _body.Sleep();
+    }
+
+    private void OnHiddenChanged(bool previousValue, bool newValue)
     {
         ApplyHiddenState(newValue);
     }
 
-    void ApplyHiddenState(bool hidden)
+    private void ApplyHiddenState(bool hidden)
     {
         if (_platformRenderers != null)
         {

@@ -7,13 +7,13 @@ public class ArcadeMonster : NetworkBehaviour
     [Header("Monster Properties")]
     [SerializeField] private float speed = 5f;
     private float detectionRange = 10f;
-
+    
     [Header("Monster Camera")]
     [SerializeField] private Camera monsterCamera;
-
+    
     [Header("Arcade Map")]
     [SerializeField] private Transform arcadeMap;
-
+    
     [Header("Other Variables")]
     private ArcadeGameManager gameManager;
 
@@ -176,26 +176,24 @@ public class ArcadeMonster : NetworkBehaviour
         changeDirectionTimer = 3f;
     }
 
-    // private void OnCollisionEnter(Collision collision)
-    // {
-    //     if (!IsServer || !gameManager.GameStarted || gameManager.GameEnded)
-    //     {
-    //         return;
-    //     }
-    //
-    //     ArcadePlayer player =
-    //         collision.gameObject.GetComponentInParent<ArcadePlayer>();
-    //
-    //     if (player != null && player.IsSpawned)
-    //     {
-    //         gameManager.playerDiedTMP.text =
-    //             $"Monster Has Killed {player.name}!";
-    //
-    //         player.NetworkObject.Despawn(true);
-    //
-    //         targetPlayer = null;
-    //
-    //         gameManager.CheckAllPlayerStatus();
-    //     }
-    // }
+    private void OnCollisionEnter(Collision collision)
+    {
+        if (!IsServer || !gameManager.GameStarted || gameManager.GameEnded)
+        {
+            return;
+        }
+
+        ArcadePlayer player = collision.gameObject.GetComponentInParent<ArcadePlayer>();
+
+        if (player != null && player.IsSpawned)
+        {
+            gameManager.playerDiedTMP.text = $"Monster Has Killed {player.name}!";
+
+            player.NetworkObject.Despawn(true);
+
+            targetPlayer = null;
+
+            gameManager.CheckAllPlayerStatus();
+        }
+    }
 }

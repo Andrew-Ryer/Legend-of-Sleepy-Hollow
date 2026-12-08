@@ -3,13 +3,13 @@ using UnityEngine.InputSystem;
 
 public class ArcadePlayerCamera : MonoBehaviour
 {
-    [Header("ArcadePlayer")]
+    [Header("ArcadePlayer Reference")]
     [SerializeField] private Transform arcadePlayer;
 
-    [Header("ArcadePlayer Camera")]
+    [Header("ArcadePlayer Camera Properties")]
     private float cameraSensitivity = 1f;
     private float verticalRotation = 0f;
-
+    
     private bool usingCamera = true;
 
     private void Start()
@@ -35,12 +35,12 @@ public class ArcadePlayerCamera : MonoBehaviour
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
         }
-
+        
         if (!usingCamera)
         {
             return;
         }
-
+        
         Vector2 mouseMovement = Mouse.current.delta.ReadValue();
 
         float x = mouseMovement.x * cameraSensitivity;

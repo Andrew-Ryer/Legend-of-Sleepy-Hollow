@@ -452,6 +452,12 @@ public class SpringPlayerMovementInput : NetworkBehaviour
             _launchSequence++;
 
             _body.linearVelocity = _lastLaunchDirection * launchSpeed;
+
+            if (launchMultiplier > 1f)
+            {
+                GetComponent<BoostJumpTrailParticles>()?.BeginBoostedJump();
+            }
+
             _groundResponsePausedUntil = Time.fixedTime + _postLaunchGroundPause;
 
             int jumpClipIndex = SpringAudioManager.Instance != null ? SpringAudioManager.Instance.GetRandomJumpSoundIndex() : -1;
