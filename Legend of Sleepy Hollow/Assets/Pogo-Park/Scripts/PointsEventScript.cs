@@ -7,19 +7,24 @@ using UnityEngine;
 [RequireComponent(typeof(Renderer))]
 public class PointsEventScript : MonoBehaviour
 {
-    public string triggerTag = "SpringPlayer"; // Tag to detect
-
+    [SerializeField] RaceProgressTracker _raceProgressTracker;
     public Color defaultGlowColor = Color.red;
+    public Color partiallyTriggeredGlowColor = new Color(1f, 0.55f, 0.05f, 1f);
     public Color triggeredGlowColor = Color.green;
 
     private Renderer cubeRenderer;
     private Material cubeMaterial;
+    private Color currentGlowColor;
+    private bool hasCurrentGlowColor;
 
     void Start()
     {
         // Get the cube's renderer and material
         cubeRenderer = GetComponent<Renderer>();
         cubeMaterial = cubeRenderer.material;
+
+        if (_raceProgressTracker == null)
+            _raceProgressTracker = FindFirstObjectByType<RaceProgressTracker>();
 
         // Enable emission keyword so glow works
         cubeMaterial.EnableKeyword("_EMISSION");
@@ -28,22 +33,26 @@ public class PointsEventScript : MonoBehaviour
         SetGlow(defaultGlowColor);
     }
 
-    void OnCollisionEnter(Collision collision)
+    void Update()
     {
-        // Check if the colliding object has the trigger tag
-        if (collision.gameObject.CompareTag(triggerTag))
-        {
-            SetGlow(triggeredGlowColor);
-        }
-    }
+        if (_raceProgressTracker == null)
+            _raceProgressTracker = FindFirstObjectByType<RaceProgressTracker>();
 
-    void OnCollisionExit(Collision collision)
-    {
-        // Reset glow when tagged object stops touching
-        if (collision.gameObject.CompareTag(triggerTag))
-        {
-            SetGlow(defaultGlowColor);
-        }
+        if (_raceProgressTracker == null)
+            return;
+
+        _raceProgressTracker.GetFinishCounts(
+            out int totalPlayers,
+            out int finishedPlayers);
+
+        Color targetColor = defaultGlowColor;
+
+        if (totalPlayers > 0 && finishedPlayers >= totalPlayers)
+            targetColor = triggeredGlowColor;
+        else if (finishedPlayers > 0)
+            targetColor = partiallyTriggeredGlowColor;
+
+        SetGlow(targetColor);
     }
 
     public int CalculatePoints(float progress)
@@ -54,6 +63,11 @@ public class PointsEventScript : MonoBehaviour
     // Sets the cubee's glow
     void SetGlow(Color glowColor)
     {
+        if (hasCurrentGlowColor && currentGlowColor == glowColor)
+            return;
+
+        hasCurrentGlowColor = true;
+        currentGlowColor = glowColor;
         cubeMaterial.SetColor("_EmissionColor", glowColor);
     }
 }

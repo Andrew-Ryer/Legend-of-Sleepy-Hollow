@@ -41,6 +41,38 @@ public class RaceProgressTracker : MonoBehaviour
     public IReadOnlyList<PlayerProgress> RankedPlayers => _rankedPlayers;
     public bool RaceFinished => _raceFinished;
 
+    public void GetFinishCounts(out int totalPlayers, out int finishedPlayers)
+    {
+        totalPlayers = 0;
+        finishedPlayers = 0;
+
+        NetworkManager networkManager = NetworkManager.Singleton;
+
+        if (networkManager == null ||
+            !networkManager.IsListening ||
+            networkManager.SpawnManager == null)
+        {
+            return;
+        }
+
+        foreach (NetworkObject networkObject in
+                 networkManager.SpawnManager.SpawnedObjectsList)
+        {
+            if (networkObject == null ||
+                !networkObject.IsPlayerObject ||
+                !networkObject.TryGetComponent(
+                    out SpringPlayerMovementInput player))
+            {
+                continue;
+            }
+
+            totalPlayers++;
+
+            if (player.HasFinished)
+                finishedPlayers++;
+        }
+    }
+
     public IReadOnlyList<PlayerProgress> FinalPlayers
     {
         get

@@ -58,9 +58,15 @@ public class BoostJumpTrailParticles : NetworkBehaviour
         if (body == null && movement != null)
             body = movement.Body;
 
-        // The boost trail only runs while the player is jumping up
+        // Check ascent along the launch direction so inverted-gravity jumps work too
+        Vector3 launchDirection = movement != null
+            ? movement.LastLaunchDirection
+            : Vector3.zero;
+
         if (body == null || movement == null ||
-            movement.HasFinished || body.linearVelocity.y <= 0.05f)
+            movement.HasFinished ||
+            launchDirection.sqrMagnitude < 0.0001f ||
+            Vector3.Dot(body.linearVelocity, launchDirection) <= 0.05f)
         {
             boostedAscentActive.Value = false;
         }
