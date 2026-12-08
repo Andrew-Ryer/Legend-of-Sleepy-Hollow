@@ -99,14 +99,14 @@ public class SpringPlayerChargeMeter : NetworkBehaviour
         if (mainCamera != null)
         {
             // Position the bar to the player's screen-left
-            canvasTransform.position = transform.position - mainCamera.transform.right * leftOffset + Vector3.up * verticalOffset;
+            canvasTransform.position = transform.position - mainCamera.transform.right * leftOffset + transform.up * verticalOffset;
 
             if (faceMainCamera)
                 canvasTransform.rotation = mainCamera.transform.rotation;
         }
         else
         {
-            canvasTransform.position = transform.position + Vector3.left * leftOffset + Vector3.up * verticalOffset;
+            canvasTransform.position = transform.position + Vector3.left * leftOffset + transform.up * verticalOffset;
         }
     }
 
