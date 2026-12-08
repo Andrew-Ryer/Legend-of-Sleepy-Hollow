@@ -46,9 +46,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OverworldSessionHandoff
   _destinations:
   - scene: 3AM Arcade
-    driver: 4
-    hostButtonPath: Canvas/NetworkUI/HostButton
-    clientButtonPath: Canvas/NetworkUI/ClientButton
+    driver: 3
+    hostButtonPath: 
+    clientButtonPath: 
     playerPrefab: {fileID: 0}
   - scene: PogoParkTestingScene
     driver: 1
