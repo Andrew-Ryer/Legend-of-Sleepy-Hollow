@@ -20,6 +20,9 @@ public class SpringPlayerMovementInput : NetworkBehaviour
     [SerializeField, Min(1f)] float _risingGravityMultiplier = 3f;
     [SerializeField, Min(1f)] float _fallingGravityMultiplier = 5f;
 
+    [Header("Ground Contact")]
+    [SerializeField, Min(0f)] float _groundedTangentialDamping = 8f;
+
     [Header("Spring")]
     float _postLaunchGroundPause = 0.5f;
     [SerializeField] FloatSpring _springSettings = new FloatSpring();
@@ -43,6 +46,7 @@ public class SpringPlayerMovementInput : NetworkBehaviour
     bool _groundedStateInitialized;
     bool _wasGrounded;
     bool _suppressLandingAudioUntilGrounded;
+    bool _gravityOrientationPending;
 
     NetworkVariable<bool> _gravityInverted = new NetworkVariable<bool>(
         false,
@@ -142,6 +146,7 @@ public class SpringPlayerMovementInput : NetworkBehaviour
             return;
 
         _gravityInverted.Value = inverted;
+        _gravityOrientationPending = true;
         _lastSupportTime = float.NegativeInfinity;
         _chargeTime = 0f;
         _spaceWasHeld = false;
@@ -331,6 +336,9 @@ public class SpringPlayerMovementInput : NetworkBehaviour
             return;
         }
 
+        if (_gravityOrientationPending)
+            ApplyGravityChangeWithoutCrossingSurface();
+
         bool grounded = SpringOriginGrounded;
 
         UpdateLandingAudio(grounded);
@@ -375,9 +383,10 @@ public class SpringPlayerMovementInput : NetworkBehaviour
 
         if (grounded)
         {
-            Vector3 velocity = _body.linearVelocity;
-            velocity -= GravityDirection * Vector3.Dot(velocity, GravityDirection);
-            _body.linearVelocity = velocity;
+            Vector3 gravityVelocity = GravityDirection * Vector3.Dot(_body.linearVelocity, GravityDirection);
+            Vector3 tangentVelocity = _body.linearVelocity - gravityVelocity;
+            tangentVelocity *= Mathf.Exp(-_groundedTangentialDamping * Time.fixedDeltaTime);
+            _body.linearVelocity = tangentVelocity;
             _body.angularVelocity = Vector3.zero;
         }
 
@@ -412,6 +421,26 @@ public class SpringPlayerMovementInput : NetworkBehaviour
     {
         float gravityRotation = _gravityInverted.Value ? 180f : 0f;
         return Quaternion.Euler(0f, 0f, _tilt + gravityRotation);
+    }
+
+    void ApplyGravityChangeWithoutCrossingSurface()
+    {
+        _gravityOrientationPending = false;
+
+        Vector3 worldCenterOfMass = _body.worldCenterOfMass;
+        Vector3 localCenterOfMass = _body.centerOfMass;
+        Quaternion targetRotation = GetPlayerRotation();
+        Vector3 targetPosition = worldCenterOfMass - targetRotation * localCenterOfMass;
+
+        NetworkTransform networkTransform = GetComponent<NetworkTransform>();
+
+        if (networkTransform != null)
+            networkTransform.Teleport(targetPosition, targetRotation, transform.localScale);
+        else
+        {
+            _body.position = targetPosition;
+            _body.rotation = targetRotation;
+        }
     }
 
     bool IsWaitingForStart =>
