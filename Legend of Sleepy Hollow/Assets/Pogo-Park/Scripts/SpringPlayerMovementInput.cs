@@ -527,14 +527,13 @@ public class SpringPlayerMovementInput : NetworkBehaviour
     }
 
     // Used by other hazard objects (such as the spinning saw blade obstacle) to respawn the player at a certain point
-    public bool RespawnAt(Transform checkpoint)
+   public bool RespawnAt(Transform checkpoint)
     {
         if (!IsServer || !IsSpawned || HasFinished || checkpoint == null)
             return false;
 
         SetChargeLoopAudio(false);
 
-        // Make sure the player is respawned without any of its previous values affecting it
         _turnInput = 0f;
         _spaceHeld = false;
         _spaceWasHeld = false;
@@ -544,23 +543,30 @@ public class SpringPlayerMovementInput : NetworkBehaviour
         _groundResponsePausedUntil = Time.fixedTime;
         _groundedStateInitialized = false;
         _wasGrounded = false;
+        _suppressLandingAudioUntilGrounded = true;
         _lastLaunchSpeed = 0f;
         _lastLaunchDirection = Vector3.zero;
         _nextLaunchMultiplier.Value = 1f;
 
-        Vector3 position = checkpoint.position;
-        Quaternion rotation = Quaternion.identity;
-
-        _body.linearVelocity = Vector3.zero;
-        _body.angularVelocity = Vector3.zero;
+        if (!_body.isKinematic)
+        {
+            _body.linearVelocity = Vector3.zero;
+            _body.angularVelocity = Vector3.zero;
+        }
 
         NetworkTransform networkTransform = GetComponent<NetworkTransform>();
+
         if (networkTransform != null)
-            networkTransform.Teleport(position, rotation, transform.localScale);
+        {
+            networkTransform.Teleport(
+                checkpoint.position,
+                Quaternion.identity,
+                transform.localScale);
+        }
         else
         {
-            _body.position = position;
-            _body.rotation = rotation;
+            _body.position = checkpoint.position;
+            _body.rotation = Quaternion.identity;
         }
 
         return true;
