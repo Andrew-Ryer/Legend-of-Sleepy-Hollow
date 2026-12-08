@@ -20,7 +20,7 @@ public class DisappearGameObject : MonoBehaviour
             disappearObject.GetComponent<Renderer>().enabled = false;
             disappearObject.GetComponent<Collider>().enabled = false;
             _isDisappear = true;
-            Debug.Log("Did it disappear? " + _isDisappear);
+            // Debug.Log("Did it disappear? " + _isDisappear);
             StartTimer();
         }
     }
@@ -41,13 +41,13 @@ public class DisappearGameObject : MonoBehaviour
         if (timerIsRunning)
         {
             secondsSinceDisappear += Time.deltaTime;
-            Debug.Log((int) secondsSinceDisappear + " seconds since disappear!");
+            // Debug.Log((int) secondsSinceDisappear + " seconds since disappear!");
         }
 
         if ((int) secondsSinceDisappear >= 3)
         {
             StopTimer();
-            Debug.Log((int) secondsSinceDisappear + " seconds since disappear!");
+            // Debug.Log((int) secondsSinceDisappear + " seconds since disappear!");
             disappearObject.GetComponent<Renderer>().enabled = true;
             disappearObject.GetComponent<Collider>().enabled = true;
         }
