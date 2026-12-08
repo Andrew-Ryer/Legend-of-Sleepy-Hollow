@@ -11099,10 +11099,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1007128f51f244b0ca03c0c998cd8e37, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MoSpawnApproval
-  networkManager: {fileID: 0}
-  moSpawnManager: {fileID: 0}
-  bluePlanePrefab: {fileID: 5812966747555088641, guid: ecdb5d747299a473696c5683bedba0f8, type: 3}
-  redPlanePrefab: {fileID: 5812966747555088641, guid: 324ec5dfcb5bb406d8b9a0f035a56100, type: 3}
+  networkManager: {fileID: 773350616}
+  moSpawnManager: {fileID: 238525399}
+  ghostPlanePrefab: {fileID: 7114685912064166219, guid: 159c95498d21c4ccda429c2b732217a5, type: 3}
+  mortalPlanePrefab: {fileID: 6779239804253040773, guid: d37461974671d438f82d305c08ecc280, type: 3}
 --- !u!114 &238525399
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -36902,7 +36902,7 @@ MonoBehaviour:
   NetworkConfig:
     ProtocolVersion: 0
     NetworkTransport: {fileID: 773350615}
-    PlayerPrefab: {fileID: 5812966747555088641, guid: ecdb5d747299a473696c5683bedba0f8, type: 3}
+    PlayerPrefab: {fileID: 7114685912064166219, guid: 159c95498d21c4ccda429c2b732217a5, type: 3}
     Prefabs:
       NetworkPrefabsLists:
       - {fileID: 11400000, guid: 97b4fd2d59902a93bbd025a912c725b5, type: 2}

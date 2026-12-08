@@ -9,8 +9,8 @@ public class MoSpawnApproval : MonoBehaviour
     [SerializeField] private NetworkManager networkManager;
     [SerializeField] private MoSpawnManager moSpawnManager;
 
-    [SerializeField] public GameObject bluePlanePrefab;
-    [SerializeField] public GameObject redPlanePrefab;
+    [SerializeField] public GameObject ghostPlanePrefab;
+    [SerializeField] public GameObject mortalPlanePrefab;
     GameObject _chosenPlane;
     
     // index = 0 -> spawnpoint1 -> blue = +z
@@ -72,20 +72,20 @@ public class MoSpawnApproval : MonoBehaviour
         
         if (moSpawnManager.GetSpawnPosition(request.ClientNetworkId).z > 0)
         {
-            _chosenPlane = Instantiate(bluePlanePrefab, moSpawnManager.GetSpawnPosition(request.ClientNetworkId), Quaternion.identity);
-            Debug.Log("Spawning Blue Plane with Position" + response.Position);
-            Debug.Log(request.ClientNetworkId);
+            _chosenPlane = Instantiate(ghostPlanePrefab, moSpawnManager.GetSpawnPosition(request.ClientNetworkId), Quaternion.identity);
+            // Debug.Log("Spawning Ghost Plane with Position" + response.Position);
+            // Debug.Log(request.ClientNetworkId);
         }
         else
         {
-            _chosenPlane = Instantiate(redPlanePrefab, moSpawnManager.GetSpawnPosition(request.ClientNetworkId), Quaternion.identity);
-            Debug.Log("Spawning Red Plane with Position" + response.Position);
-            Debug.Log(request.ClientNetworkId);
+            _chosenPlane = Instantiate(mortalPlanePrefab, moSpawnManager.GetSpawnPosition(request.ClientNetworkId), Quaternion.identity);
+            // Debug.Log("Spawning Mortal Plane with Position" + response.Position);
+            // Debug.Log(request.ClientNetworkId);
         }
 
         NetworkObject chosenPlane = _chosenPlane.gameObject.GetComponent<NetworkObject>();
         chosenPlane.SpawnAsPlayerObject(request.ClientNetworkId);
-        Debug.Log(chosenPlane);
+        // Debug.Log(chosenPlane);
         
         
         PlayerRoster.Local?.ServerEnsureEntry(request.ClientNetworkId);
