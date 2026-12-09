@@ -731,6 +731,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 1376306197617219512, guid: 96940c67cc1245446910aac1cb887b38, type: 3}
+      propertyPath: 'objectsToInstantiate.Array.data[0]'
+      value: 
+      objectReference: {fileID: 7958173705355286022, guid: f4bc36e04befdc54fb6b1e55d2252adf, type: 3}
     - target: {fileID: 7166993411152386756, guid: 96940c67cc1245446910aac1cb887b38, type: 3}
       propertyPath: m_Name
       value: Road Logic v3
