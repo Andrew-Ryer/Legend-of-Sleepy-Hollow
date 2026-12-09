@@ -257,7 +257,7 @@ public class KitchenMovement : NetworkBehaviour
             activeModel = mortalPrefab.transform;
         if (activeModel != null && shoulder != null)
         {
-            shoulder.position = activeModel.position;
+            shoulder.position = activeModel.position + activeModel.rotation * new Vector3(1.0f, 0f, 0.5f);
         }
     }
 

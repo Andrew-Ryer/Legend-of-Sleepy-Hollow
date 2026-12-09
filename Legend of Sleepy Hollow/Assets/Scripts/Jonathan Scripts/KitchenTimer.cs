@@ -6,7 +6,8 @@ using static UnityEngine.EventSystems.EventTrigger;
 public class KitchenTimer : NetworkBehaviour
 {
     [SerializeField] private float timer = 5f;
-
+    [SerializeField] private float timerSwitch = 5f;
+    private NetworkVariable<float> timerSwitcher = new NetworkVariable<float>();
     private NetworkVariable<float> timer1 = new NetworkVariable<float>();
     private NetworkVariable<bool> timerCheck = new NetworkVariable<bool>();
     public NetworkVariable<int> fireCount = new NetworkVariable<int>();
@@ -14,6 +15,7 @@ public class KitchenTimer : NetworkBehaviour
     [SerializeField] public TextMeshProUGUI textMeshProUGUI;
     private int RNG;
     private bool pointsAwarded = false;
+    private NetworkVariable<bool> winnerDecided = new NetworkVariable<bool>();
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     public override void OnNetworkSpawn()
     {
@@ -23,6 +25,7 @@ public class KitchenTimer : NetworkBehaviour
         }
         textMeshProUGUI.text = "";
         textMeshProUGUI.gameObject.SetActive(false);
+        winnerDecided.Value = false;
     }
 
     // Update is called once per frame
@@ -37,6 +40,7 @@ public class KitchenTimer : NetworkBehaviour
             {
                 timer1.Value = timer;
                 timerCheck.Value = true;
+                timerSwitcher.Value = timerSwitch;
             }
         }
         else
@@ -47,13 +51,24 @@ public class KitchenTimer : NetworkBehaviour
             }
         }
 
+        if (winnerDecided.Value)
+        {
+            timerSwitcher.Value -= Time.deltaTime;
+
+            if (timerSwitcher.Value <= 0)
+            {
+                timerSwitcher.Value = 0;
+                //NetworkManager.Singleton.SceneManager.LoadScene("OverworldJ",UnityEngine.SceneManagement.LoadSceneMode.Single);
+
+            }
+        }
+
         if (timerCheck.Value)
         {
             timer1.Value -= Time.deltaTime;
 
             if (timer1.Value <= 0) {
                 timer1.Value = 0;
-                timerCheck.Value = false;
 
                 CheckWinner();
                 
@@ -67,7 +82,6 @@ public class KitchenTimer : NetworkBehaviour
         if (!IsServer) return;
 
         WaterGun_KF[] playerTotal = FindObjectsByType<WaterGun_KF>(FindObjectsSortMode.None);
-        
         List<WaterGun_KF> tieBreakerChecker = new  List<WaterGun_KF>();
         int highestScore = -1; // set a base score
         ulong winnerId = ulong.MaxValue;
@@ -97,10 +111,12 @@ public class KitchenTimer : NetworkBehaviour
             Debug.Log(RNG);
             winnerId = tieBreakerChecker[RNG].OwnerClientId;
             winnerClientTieBreakerRpc(winnerId, highestScore);
+            winnerDecided.Value = true;
 
         } else
         {
             winnerClientRpc(winnerId,highestScore);
+            winnerDecided.Value = true;
         }
     }
 
@@ -136,6 +152,7 @@ public class KitchenTimer : NetworkBehaviour
         pointsAwarded = true;
         PlayerRoster.AddPoints(entry.Value.PlayerId, 10);
         Debug.Log($"Awarded 10 points to {entry.Value.Username}");
+
     }
 
     private System.Collections.IEnumerator RetryAwardPoints(ulong winnerClientId)
