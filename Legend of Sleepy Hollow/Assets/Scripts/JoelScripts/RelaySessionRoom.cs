@@ -17,6 +17,9 @@ internal sealed class RelaySessionRoom
     const string RouteKey = "route";
     const string PulseKey = "pulse";
     const string RecoveringKey = "recovering";
+    // Lobby is a rendezvous, not the four-player game. Leave space for members
+    // whose previous native leg has not yet been cleaned up.
+    const int RendezvousCapacity = 128;
 
     [Serializable]
     internal sealed class Route
@@ -57,35 +60,43 @@ internal sealed class RelaySessionRoom
         return new LobbyPlayer(data: data);
     }
 
-    internal static async Task<RelaySessionRoom> Create(string identity, int capacity, Route route)
+    internal static async Task<RelaySessionRoom> Create(string identity, Route route)
     {
         Service.ConcurrencyControlEnabled = true;
-        return new RelaySessionRoom(await Service.CreateLobbyAsync("Sleepy Hollow", capacity,
+        return new RelaySessionRoom(await Service.CreateLobbyAsync("Sleepy Hollow", RendezvousCapacity,
             new CreateLobbyOptions { IsPrivate = true, Player = Member(identity, route) }));
     }
 
-    internal static async Task<(RelaySessionRoom room, Route route, bool createdMembership)> Join(string identity, string code, bool byId)
+    internal static async Task<(RelaySessionRoom room, Route route)> Join(string identity, string code, bool byId)
     {
         Service.ConcurrencyControlEnabled = true;
         LobbyPlayer member = Member(identity);
         Lobby lobby;
-        // Join-by-ID can return an existing member via the SDK's own conflict handler.
-        bool createdMembership = !byId;
-        try
+        for (int attempt = 0; ; attempt++)
         {
-            lobby = byId
-                ? await Service.JoinLobbyByIdAsync(code, new JoinLobbyByIdOptions { Player = member })
-                : await Service.JoinLobbyByCodeAsync(code, new JoinLobbyByCodeOptions { Player = member });
-        }
-        catch (LobbyServiceException error) when (error.Reason == LobbyExceptionReason.LobbyConflict)
-        {
-            lobby = await ReconnectMember(code, byId);
-            if (lobby == null) throw;
-            createdMembership = false;
+            try
+            {
+                lobby = byId
+                    ? await Service.JoinLobbyByIdAsync(code, new JoinLobbyByIdOptions { Player = member })
+                    : await Service.JoinLobbyByCodeAsync(code, new JoinLobbyByCodeOptions { Player = member });
+                break;
+            }
+            catch (LobbyServiceException error) when (error.Reason == LobbyExceptionReason.LobbyConflict)
+            {
+                lobby = await ReconnectMember(code, byId);
+                if (lobby == null) throw;
+                break;
+            }
+            catch (LobbyServiceException error) when (attempt == 0 && IsTransient(error))
+            {
+                // A timeout can arrive after the membership was written. The
+                // same-code conflict path above recovers that membership.
+                await Task.Delay(1250);
+            }
         }
         if ((byId ? lobby.Id : lobby.LobbyCode) != code)
             throw new InvalidOperationException("Lobby join returned a different session. Use the current host's code.");
-        return (new RelaySessionRoom(lobby), Head(lobby), createdMembership);
+        return (new RelaySessionRoom(lobby), Head(lobby));
     }
 
     static async Task<Lobby> ReconnectMember(string code, bool byId)
@@ -179,9 +190,10 @@ internal sealed class RelaySessionRoom
 
     static bool IsConflict(LobbyServiceException error) => error.Reason is LobbyExceptionReason.LobbyVersionDoesNotMatch or LobbyExceptionReason.PreconditionFailed;
 
-    internal static bool IsTransient(LobbyServiceException error) => error.Reason is LobbyExceptionReason.RateLimited
-        or LobbyExceptionReason.RequestTimeOut or LobbyExceptionReason.ServiceUnavailable
-        or LobbyExceptionReason.BadGateway or LobbyExceptionReason.GatewayTimeout;
+    internal static bool IsTransient(LobbyServiceException error) =>
+        error.Reason is LobbyExceptionReason.RateLimited or LobbyExceptionReason.RequestTimeOut
+            or LobbyExceptionReason.ServiceUnavailable or LobbyExceptionReason.BadGateway or LobbyExceptionReason.GatewayTimeout ||
+        (error.Reason == LobbyExceptionReason.NetworkError && error.Message.Contains("timeout", StringComparison.OrdinalIgnoreCase));
 
     internal static bool IsTlsFailure(string details) =>
         details.Contains("SSL", StringComparison.OrdinalIgnoreCase) ||
