@@ -48,14 +48,24 @@ public class CameraFollow : NetworkBehaviour
 
         Vector3 planePosition = transform.position;
         Vector3 cameraPosition = planePosition + cameraOffset;
+        Vector3 cameraRotation = cameraToFollow.transform.rotation.eulerAngles;
 
+        // Debug.Log("Camera Position: " + cameraPosition);
+        // Debug.Log("Plane Position: " + planePosition);
+        Debug.Log("Camera Rotation: " + cameraRotation);
+        Debug.Log("Plane Rotation: " + transform.rotation.eulerAngles);
+        
         cameraToFollow.transform.position = cameraPosition;
+        cameraRotation.y = transform.eulerAngles.y;
 
         Vector3 lookDirection = planePosition - cameraPosition;
         if (lookDirection.sqrMagnitude > 0f)
-        {
-            cameraToFollow.transform.rotation =
+        { 
+            cameraToFollow.transform.rotation = 
                 Quaternion.LookRotation(lookDirection, Vector3.up);
+            
+            /*cameraToFollow.transform.rotation = 
+                Quaternion.LookRotation(transform.right, Vector3.up);*/
         }
     }
 }
