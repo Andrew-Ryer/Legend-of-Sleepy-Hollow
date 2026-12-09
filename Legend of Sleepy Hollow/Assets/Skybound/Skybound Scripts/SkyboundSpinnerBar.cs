@@ -16,7 +16,7 @@ public class SkyboundSpinnerBar : NetworkBehaviour
     {
         if (!IsServer) return;
 
-        float direction = spinRight ? -1f : -1f;
+        float direction = spinRight ? 1f : -1f;
         transform.Rotate(Vector3.right * spinSpeed * direction * Time.fixedDeltaTime);
     }
 
