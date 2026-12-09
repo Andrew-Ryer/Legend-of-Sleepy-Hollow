@@ -132,7 +132,7 @@ public class SkyboundFinishLine : NetworkBehaviour
         for (int i = 0; i < finishedArray.Length; i++)
         {
             ulong playerId = finishedArray[i];
-            PlayerRoster.AddPoints((int)playerId, currentPointAmount - i * 8);
+            PlayerRoster.AddPoints((int)playerId, Mathf.Max(currentPointAmount - i * 8 , 50));
             Debug.Log("Awarding " + playerId);
         }
 

@@ -1,13 +1,13 @@
 using System;
 using System.Linq;
 using Unity.Netcode;
-using UnityEditor.Experimental.GraphView;
 using UnityEngine;
 
 public class SkyboundGamemanager : NetworkBehaviour
 {
     public static SkyboundGamemanager Instance { get; private set; }
     public NetworkVariable<bool> IsGameStarted = new NetworkVariable<bool>(false);
+    public NetworkVariable<int> SelectedMapIndex = new NetworkVariable<int>(-1);
 
     [SerializeField] private int fallbackExpectedPlayerCount = 3;
     [SerializeField] private ReturnToOverworld returnToOverworld;
@@ -26,29 +26,24 @@ public class SkyboundGamemanager : NetworkBehaviour
         else Destroy(gameObject);
     }
 
-    private void Start()
-    {
-        int mapIndex = UnityEngine.Random.Range(0, maps.Length);
-        foreach (GameObject map in maps)
-        {
-            if (maps[mapIndex] != map)
-            {
-                map.SetActive(false);
-            } else
-            {
-                map.SetActive(true);
-                currentMap = map;
-            }
-        }
-
-    }
-
     public override void OnNetworkSpawn()
     {
         base.OnNetworkSpawn();
 
+        SelectedMapIndex.OnValueChanged += HandleMapIndexChanged;
+
+        if (SelectedMapIndex.Value >= 0)
+        {
+            ApplyMapSelection(SelectedMapIndex.Value);
+        }
+
         if (IsServer)
         {
+            if (SelectedMapIndex.Value < 0 && maps != null && maps.Length > 0)
+            {
+                SelectedMapIndex.Value = UnityEngine.Random.Range(0, maps.Length);
+            }
+
             returnCountdown = -1f;
             RefreshExpectedPlayerCount();
             SkyboundTimer.OnTimerEnded += EndGame;
@@ -66,6 +61,8 @@ public class SkyboundGamemanager : NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
+        SelectedMapIndex.OnValueChanged -= HandleMapIndexChanged;
+
         if (IsServer)
         {
             returnCountdown = -1f;
@@ -81,6 +78,27 @@ public class SkyboundGamemanager : NetworkBehaviour
         }
 
         base.OnNetworkDespawn();
+    }
+
+    private void HandleMapIndexChanged(int previousValue, int newValue)
+    {
+        ApplyMapSelection(newValue);
+    }
+
+    private void ApplyMapSelection(int mapIndex)
+    {
+        if (maps == null || mapIndex < 0 || mapIndex >= maps.Length) return;
+
+        _spawnPointsHandler = null;
+        currentMap = maps[mapIndex];
+
+        for (int i = 0; i < maps.Length; i++)
+        {
+            if (maps[i] != null)
+            {
+                maps[i].SetActive(i == mapIndex);
+            }
+        }
     }
 
     private void Update()
@@ -105,9 +123,15 @@ public class SkyboundGamemanager : NetworkBehaviour
 
     public Vector3 GetRandomSpawnPosition()
     {
-        if (_spawnPointsHandler == null && currentMap != null)
+        if (currentMap == null)
         {
-            _spawnPointsHandler = currentMap.GetComponentInChildren<SpawnPoints>();
+            Debug.LogWarning("GetRandomSpawnPosition called while currentMap is null.");
+            return Vector3.up;
+        }
+
+        if (_spawnPointsHandler == null)
+        {
+            _spawnPointsHandler = currentMap.GetComponentInChildren<SpawnPoints>(true);
         }
 
         if (_spawnPointsHandler != null)
@@ -115,14 +139,14 @@ public class SkyboundGamemanager : NetworkBehaviour
             return _spawnPointsHandler.GetRandomSpawnPosition();
         }
 
-        Debug.LogWarning("SpawnPoints handler not found on currentMap; returning Vector3.up fallback.");
+        Debug.LogWarning($"No SpawnPoints component found under {currentMap.name}; returning Vector3.up fallback.");
         return Vector3.up;
     }
 
     private void RefreshExpectedPlayerCount()
     {
         if (PlayerRoster.Local != null)
-        {
+        {   
             int claimedCount = PlayerRoster.Local.Snapshot().Count(entry => entry.ClientId != PlayerRoster.UnclaimedClientId);
 
             if (claimedCount > 0)
