@@ -54,9 +54,11 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
     const string AlreadyConnected = "This player is already connected.";
     const string IncompatiblePlayer = "This player is using an incompatible game build.";
     const string KitchenScene = "Kitchen Fighters";
+    const string PogoScene = "PogoParkTestingScene";
     const string RelayProtocol = "dtls";
     public static OverworldSessionHandoff Local { get; private set; }
     public static event Action<SessionManager.SessionChangedArgs> StateChanged;
+    internal static event Action<string> TravelCommitted;
     public NetworkManager Manager => _manager;
     public bool IsTravelling => _preparing != null || _pending != null;
     public bool IsStarting => _configuring || _recovering || _ending ||
@@ -108,6 +110,7 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
     {
         Local = null;
         StateChanged = null;
+        TravelCommitted = null;
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -230,6 +233,9 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
         Unbind();
         _manager = owner;
         _transport = (UnityTransport)owner.NetworkConfig.NetworkTransport;
+        // Scene sync and the return snapshot can arrive in the same burst as
+        // gameplay packets. The stock 128-slot queue dropped packets with three peers.
+        _transport.MaxPacketQueueSize = Math.Max(_transport.MaxPacketQueueSize, 512);
         _connectionIdentities.Clear();
         _approveAll = !owner.NetworkConfig.ConnectionApproval;
         owner.NetworkConfig.ConnectionApproval = true;
@@ -449,8 +455,21 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
         }
     }
 
+    void StopPogoSpawnRecentering()
+    {
+        if (SceneManager.GetActiveScene().name == PogoScene &&
+            FindFirstObjectByType<SpringPlayerSpawnPositionHandler>() is { } spawns)
+            spawns.enabled = false;
+    }
+
     public void Travel(string scene)
     {
+        // Pogo's native return can replace its players even when a guest has
+        // already requested travel. Do not recenter replacement Overworld avatars.
+        if (_manager is { IsServer: true } && scene == PlayerRoster.OverworldScene &&
+            _manager.NetworkConfig.PlayerPrefab is { } prefab && !prefab.GetComponent<SpringPlayerMovementInput>())
+            StopPogoSpawnRecentering();
+
         if (_manager == null || !_manager.IsConnectedClient || _manager.ShutdownInProgress ||
             IsTravelling || IsRecoveryBlocking || !Handles(scene)) return;
         if (_manager.IsServer) BeginTravel(scene);
@@ -525,22 +544,24 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
         writer.WriteValueSafe(json);
         foreach (ulong clientId in _waiting)
             owner.CustomMessagingManager.SendNamedMessage(MessageName, clientId, writer, NetworkDelivery.ReliableSequenced);
-        StartCoroutine(WaitForReady(owner, state));
+        StartCoroutine(WaitForReady(owner, state, null));
     }
 
-    IEnumerator WaitForReady(NetworkManager owner, TravelState state)
+    IEnumerator WaitForReady(NetworkManager owner, TravelState state, CommitSnapshot snapshot)
     {
         yield return new WaitForSecondsRealtime(12);
-        if (_manager != owner || _pending != state || _committed || !owner.IsListening || owner.ShutdownInProgress) yield break;
-        if (_committing) yield break;
+        if (_manager != owner || _pending != state || _stagedTravel != snapshot || _committed ||
+            _waiting.Count == 0 || !owner.IsListening || owner.ShutdownInProgress) yield break;
 
         foreach (ulong clientId in owner.ConnectedClientsIds)
             if (clientId != owner.LocalClientId) SendSignal(clientId, Cancel, state.id);
+        string peers = string.Join(", ", _waiting);
+        string step = snapshot == null ? "travel preparation" : "progress snapshot";
         _waiting.Clear();
         _pending = null;
         _stagedTravel = null;
         _nextRelayData = null;
-        FailTravel(state.scene, "Travel cancelled: a player did not finish preparing.");
+        FailTravel(state.scene, $"Travel cancelled: no {step} acknowledgement from peer(s) {peers}. Check their connection and Player log.");
     }
 
     void FailTravel(string scene, string status)
@@ -619,10 +640,12 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
             _waiting.Add(clientId);
             _manager.CustomMessagingManager.SendNamedMessage(MessageName, clientId, message, NetworkDelivery.ReliableFragmentedSequenced);
         }
+        StartCoroutine(WaitForReady(_manager, _pending, snapshot));
     }
 
     void CommitPreparedTravel(CommitSnapshot snapshot)
     {
+        StopPogoSpawnRecentering();
         _players = snapshot.players;
         _completed = snapshot.completed;
         if (snapshot.route != null) ApplyRoute(snapshot.route);
@@ -662,7 +685,7 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
         string reason = _manager.DisconnectReason;
         if (_committed)
         {
-            if (!_loading) StartCoroutine(LoadDestination());
+            if (!_loading) StartCoroutine(LoadDestination(announceTravel: true));
         }
         else if (!wasHost && !_explicitStop && CanRecover && !IsAdmissionRejection(reason))
         {
@@ -687,12 +710,13 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
         PublishState();
     }
 
-    IEnumerator LoadDestination()
+    IEnumerator LoadDestination(bool announceTravel)
     {
         _loading = true;
         // Let the old manager finish invoking all of its stop handlers.
         yield return null;
         string scene = _pending.scene;
+        if (announceTravel && SceneManager.GetActiveScene().name != scene) TravelCommitted?.Invoke(scene);
         NetworkManager old = _manager;
         Unbind();
         foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
@@ -970,8 +994,13 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
         {
             reader.ReadValueSafe(out string text);
             TravelState state = JsonUtility.FromJson<TravelState>(text);
-            if (state == null || !Handles(state.scene) || !Loader.CanLoad(state.scene) ||
-                string.IsNullOrEmpty(state.relayJoinCode) != string.IsNullOrEmpty(_relayJoinCode)) return;
+            if (state == null) return;
+            if (!Handles(state.scene) || !Loader.CanLoad(state.scene) ||
+                string.IsNullOrEmpty(state.relayJoinCode) != string.IsNullOrEmpty(_relayJoinCode))
+            {
+                Debug.LogWarning($"Cannot prepare travel to '{state.scene}': check the session type and game build.", this);
+                return;
+            }
             _stagedTravel = null;
             PrepareLocal(state);
             SendSignal(sender, Ready, state.id);
@@ -986,13 +1015,20 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
             reader.ReadValueSafe(out string json);
             CommitSnapshot snapshot = JsonUtility.FromJson<CommitSnapshot>(json);
             if (snapshot == null || snapshot.id != _pending.id) return;
-            if (_room != null)
+            if (snapshot.route?.version == 0 && string.IsNullOrEmpty(snapshot.route.owner))
             {
-                if (snapshot.route == null || snapshot.route.owner != _route.owner ||
-                    snapshot.route.version != _route.version + 1 || snapshot.route.scene != _pending.scene ||
-                    snapshot.route.relay != _pending.relayJoinCode) return;
+                // JsonUtility materializes a null inline Route as an object with default fields.
+                snapshot.route = null;
             }
-            else if (snapshot.route != null) return;
+            bool validRoute = _room == null ? snapshot.route == null :
+                snapshot.route != null && snapshot.route.owner == _route.owner &&
+                snapshot.route.version == _route.version + 1 && snapshot.route.scene == _pending.scene &&
+                snapshot.route.relay == _pending.relayJoinCode;
+            if (!validRoute)
+            {
+                Debug.LogWarning($"Cannot stage progress for '{_pending.scene}': the snapshot does not match the current session route.", this);
+                return;
+            }
             _stagedTravel = snapshot;
             SendSignal(sender, SnapshotReady, snapshot.id);
         }

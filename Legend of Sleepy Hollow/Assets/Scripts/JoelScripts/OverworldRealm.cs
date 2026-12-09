@@ -32,6 +32,12 @@ public sealed class OverworldRealm : MonoBehaviour
     [SerializeField] TMP_Text[] _labels;
     [SerializeField] TMP_Text _realmTitle;
     [SerializeField] GameTeam _previewTeam;
+    [SerializeField] Canvas[] _controlCanvases;
+    [SerializeField] AudioClip _clickClip;
+    [SerializeField] AudioClip _countdownClip;
+    [SerializeField] AudioClip _goClip;
+    AudioSource _clickAudio;
+    AudioSource _countdownAudio;
     bool _applied;
 
     public static GameTeam LocalTeam { get; private set; }
@@ -62,6 +68,41 @@ public sealed class OverworldRealm : MonoBehaviour
         LocalTeam = GameTeam.Mortal;
         Local = null;
         Changed = null;
+    }
+
+    void Awake()
+    {
+        _clickAudio = gameObject.AddComponent<AudioSource>();
+        _clickAudio.playOnAwake = false;
+        _countdownAudio = gameObject.AddComponent<AudioSource>();
+        _countdownAudio.playOnAwake = false;
+        _countdownAudio.clip = _countdownClip;
+        _countdownAudio.volume = 0.65f;
+    }
+
+    void Start()
+    {
+        // SessionHud creates Relay controls in Awake, before these canvases are bound.
+        foreach (Canvas canvas in _controlCanvases)
+            foreach (Button button in canvas.GetComponentsInChildren<Button>(true))
+                OverworldSpringButton.Attach(button, this);
+    }
+
+    internal void PlayClick() => _clickAudio.PlayOneShot(_clickClip, 0.35f);
+    internal void PlayCountdownTick() => _countdownAudio.Play();
+    internal void StopCountdownTick() => _countdownAudio.Stop();
+
+    internal void PlayGo()
+    {
+        StopCountdownTick();
+        // This one shot belongs to the departing Overworld, but must outlive its canvas.
+        var cue = new GameObject("Overworld GO Cue", typeof(AudioSource)).GetComponent<AudioSource>();
+        DontDestroyOnLoad(cue.gameObject);
+        cue.playOnAwake = false;
+        cue.clip = _goClip;
+        cue.volume = 0.65f;
+        cue.Play();
+        Destroy(cue.gameObject, _goClip.length + 0.05f);
     }
 
     void OnEnable()

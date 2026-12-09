@@ -13,6 +13,7 @@ internal sealed class CabinVoteHud : MonoBehaviour
 
     Button _button;
     Image _panel;
+    Image _promptHitArea;
     TMP_Text _label;
     bool _promptUsesKerning;
     GameObject _check;
@@ -20,6 +21,7 @@ internal sealed class CabinVoteHud : MonoBehaviour
     Image _countdownPanel;
     TMP_Text _countdownLabel;
     int _seconds;
+    bool _going;
     CabinMinigame _cabin;
     GameObject _resultOverlay;
     Image _resultPanel;
@@ -186,12 +188,15 @@ internal sealed class CabinVoteHud : MonoBehaviour
     {
         PlayerRoster.PlayerRosterUpdated += HandleRosterUpdated;
         OverworldRealm.Changed += RefreshTheme;
+        OverworldSessionHandoff.TravelCommitted += HandleTravelCommitted;
     }
 
     void OnDisable()
     {
         PlayerRoster.PlayerRosterUpdated -= HandleRosterUpdated;
         OverworldRealm.Changed -= RefreshTheme;
+        OverworldSessionHandoff.TravelCommitted -= HandleTravelCommitted;
+        OverworldRealm.Local?.StopCountdownTick();
     }
 
     void OnDestroy()
@@ -202,6 +207,10 @@ internal sealed class CabinVoteHud : MonoBehaviour
 
     void Start()
     {
+        OverworldRealm realm = OverworldRealm.Local;
+        _promptHitArea = OverworldSpringButton.Attach(_button, realm);
+        OverworldSpringButton.Attach(_restartButton, realm);
+        OverworldSpringButton.Attach(_exitButton, realm);
         RefreshTheme(OverworldRealm.LocalTeam);
     }
 
@@ -269,6 +278,28 @@ internal sealed class CabinVoteHud : MonoBehaviour
         else SessionManager.Local?.Disconnect();
     }
 
+    void UpdateCountdown(int seconds)
+    {
+        if (_going || seconds == _seconds) return;
+        _seconds = seconds;
+        _countdownOverlay.SetActive(seconds > 0);
+        OverworldRealm realm = OverworldRealm.Local;
+        if (seconds > 0)
+        {
+            _countdownLabel.SetText("<size=30>Minigame starts in</size>\n{0}", seconds);
+            realm.PlayCountdownTick();
+        }
+        else realm.StopCountdownTick();
+    }
+
+    void HandleTravelCommitted(string _)
+    {
+        _going = true;
+        _countdownLabel.SetText("GO!");
+        _countdownOverlay.SetActive(true);
+        OverworldRealm.Local.PlayGo();
+    }
+
     void LateUpdate()
     {
         if (_exiting)
@@ -287,13 +318,7 @@ internal sealed class CabinVoteHud : MonoBehaviour
         bool complete = roster?.IsMatchComplete == true;
         UpdateResult(roster, complete);
 
-        int seconds = !complete && roster != null ? roster.CabinCountdownSeconds : 0;
-        if (seconds != _seconds)
-        {
-            _seconds = seconds;
-            _countdownOverlay.SetActive(seconds > 0);
-            if (seconds > 0) _countdownLabel.SetText("<size=30>Minigame starts in</size>\n{0}", seconds);
-        }
+        UpdateCountdown(!complete && roster != null ? roster.CabinCountdownSeconds : 0);
 
         bool ready = false;
         CabinMinigame cabin = !complete && roster != null ? roster.LocalVotingCabin(out ready) : null;
@@ -311,7 +336,7 @@ internal sealed class CabinVoteHud : MonoBehaviour
             _label.characterSpacing = ready ? 4f : 0f;
             _check.SetActive(ready);
         }
-        _button.enabled = _panel.raycastTarget = cabin != null;
+        _button.enabled = _promptHitArea.raycastTarget = cabin != null;
         _label.margin = ready ? new Vector4(54f, 0f, 0f, 0f) : Vector4.zero;
         _label.text = ready ? "Vote ready!" : cabin != null ? $"Vote for {cabin.DisplayName}" : "";
         _panel.gameObject.SetActive(cabin != null || ready);
