@@ -812,8 +812,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 61646968}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.05710278, y: -0.22234909, z: 0.013046316, w: 0.97320604}
-  m_LocalPosition: {x: 1.2537751, y: 1.3399673, z: -2.600616}
+  m_LocalRotation: {x: 0.22204436, y: -0.312191, z: 0.07533111, w: 0.9206293}
+  m_LocalPosition: {x: 32.45031, y: 85.279564, z: -57.142437}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -9075,6 +9075,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1581804796}
+  - {fileID: 980060646}
   - {fileID: 599040138}
   - {fileID: 1595342979}
   - {fileID: 936728911}
@@ -9098,7 +9099,6 @@ Transform:
   - {fileID: 1541289319}
   - {fileID: 521794279}
   - {fileID: 1296092644}
-  - {fileID: 980060646}
   - {fileID: 910971609}
   - {fileID: 1946234148}
   - {fileID: 1536428984}
@@ -13040,13 +13040,13 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 289579511}
   - {fileID: 1809220938}
+  - {fileID: 1136057268}
+  - {fileID: 289579511}
   - {fileID: 1874220694}
   - {fileID: 508083825}
   - {fileID: 562569927}
   - {fileID: 739173455}
-  - {fileID: 1136057268}
   - {fileID: 1242871916}
   - {fileID: 610266846}
   - {fileID: 297391470}
@@ -17814,7 +17814,7 @@ PrefabInstance:
     - target: {fileID: 2493959706632240818, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: m_Mesh
       value: 
-      objectReference: {fileID: 13002796}
+      objectReference: {fileID: 1638269548}
     - target: {fileID: 2544819419848615282, guid: 74443e63536496d4899416453c56d6a7, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -20429,9 +20429,21 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7968913696024856206, guid: 212ee981ed6c3a6479ffbac8b3376a82, type: 3}
+      propertyPath: maps.Array.size
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7968913696024856206, guid: 212ee981ed6c3a6479ffbac8b3376a82, type: 3}
       propertyPath: returnToOverworld
       value: 
       objectReference: {fileID: 2395692949206567087}
+    - target: {fileID: 7968913696024856206, guid: 212ee981ed6c3a6479ffbac8b3376a82, type: 3}
+      propertyPath: 'maps.Array.data[0]'
+      value: 
+      objectReference: {fileID: 862389797}
+    - target: {fileID: 7968913696024856206, guid: 212ee981ed6c3a6479ffbac8b3376a82, type: 3}
+      propertyPath: 'maps.Array.data[1]'
+      value: 
+      objectReference: {fileID: 1311671343}
     - target: {fileID: 7968913696024856206, guid: 212ee981ed6c3a6479ffbac8b3376a82, type: 3}
       propertyPath: _spawnPointsHandler
       value: 

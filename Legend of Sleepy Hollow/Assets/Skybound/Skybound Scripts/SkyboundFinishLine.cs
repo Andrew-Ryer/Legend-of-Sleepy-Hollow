@@ -10,6 +10,7 @@ public class SkyboundFinishLine : NetworkBehaviour
     private List<ulong> finishedPlayerIds = new List<ulong>();
     private List<ulong> dnfPlayerIds = new List<ulong>();
     private HashSet<ulong> processedPlayers = new HashSet<ulong>();
+    private int currentPointAmount;
 
     public override void OnNetworkSpawn()
     {
@@ -36,6 +37,7 @@ public class SkyboundFinishLine : NetworkBehaviour
         dnfPlayerIds.Clear();
         processedPlayers.Clear();
         HideFinishUiClientRpc();
+        currentPointAmount = 100;
 
         Debug.Log("Server: Race has officially started!");
     }
@@ -125,6 +127,13 @@ public class SkyboundFinishLine : NetworkBehaviour
             {
                 sb.Append(string.Join(", ", dnfArray));
             }
+        }
+
+        for (int i = 0; i < finishedArray.Length; i++)
+        {
+            ulong playerId = finishedArray[i];
+            PlayerRoster.AddPoints((int)playerId, currentPointAmount - i * 8);
+            Debug.Log("Awarding " + playerId);
         }
 
         string finalText = sb.ToString();
