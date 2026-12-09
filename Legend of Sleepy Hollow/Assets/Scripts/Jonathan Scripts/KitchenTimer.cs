@@ -26,19 +26,16 @@ public class KitchenTimer : NetworkBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     public override void OnNetworkSpawn()
     {
-        /*
         if (IsServer)
         {
-            //fireCount.Value = 4;
+            winnerDecided.Value = false;
+            countDownTimer.Value = 6f;
+            countDownStarter.Value = false;
         }
-        */
         textMeshProUGUI.text = "";
         textMeshProUGUI.gameObject.SetActive(false);
-        winnerDecided.Value = false;
         timer1.OnValueChanged += displayTime;
-        countDownTimer.Value = 6f;
         countDownTimer.OnValueChanged += displayCountdown;
-        countDownStarter.Value = false;
         countDownStarter.OnValueChanged += countDownFinish;
     }
 

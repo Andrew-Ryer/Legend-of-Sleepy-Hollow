@@ -60,7 +60,6 @@ public sealed partial class OverworldSessionHandoff
     bool _checkpointDirty;
     bool _explicitStop;
     bool _ending;
-    bool _committing;
     bool _recovering;
     double _lastLease;
     double _nextLease;
@@ -297,7 +296,7 @@ public sealed partial class OverworldSessionHandoff
     {
         TravelState pending = _pending;
         RelaySessionRoom room = _room;
-        _committing = _roomBusy = true;
+        _roomBusy = true;
         double commitStarted = Now;
         try
         {
@@ -314,7 +313,7 @@ public sealed partial class OverworldSessionHandoff
                 LoseAuthority(RelaySessionRoom.Failure($"Committing Relay travel ({LobbyEndpoint})", error));
             return;
         }
-        finally { _committing = _roomBusy = false; }
+        finally { _roomBusy = false; }
         if (this != null && _room == room && _pending == pending && _manager.IsListening && !_manager.ShutdownInProgress)
         {
             _lastLease = commitStarted;
@@ -590,7 +589,8 @@ public sealed partial class OverworldSessionHandoff
             FailRecovery($"Cannot load the session scene '{route.scene}'. Check that all players are using the same build.");
             return;
         }
-        if (SameRoute(_stagedTravel?.route, route) && _stagedTravel.route.relay == route.relay)
+        bool stagedTravelCommitted = SameRoute(_stagedTravel?.route, route) && _stagedTravel.route.relay == route.relay;
+        if (stagedTravelCommitted)
         {
             _players = _stagedTravel.players;
             _completed = _stagedTravel.completed;
@@ -607,7 +607,7 @@ public sealed partial class OverworldSessionHandoff
         _pending = new TravelState { id = ++_travelId, scene = route.scene, relayJoinCode = route.relay };
         _committed = true;
         Time.timeScale = 1f;
-        StartCoroutine(LoadDestination());
+        StartCoroutine(LoadDestination(announceTravel: stagedTravelCommitted));
     }
 
     IEnumerator LimitRelayConnect(NetworkManager owner, string code)
