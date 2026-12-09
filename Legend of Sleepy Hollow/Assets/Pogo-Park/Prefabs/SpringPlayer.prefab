@@ -5334,6 +5334,7 @@ MonoBehaviour:
   _turnSpeedDegreesPerSecond: 270
   _risingGravityMultiplier: 3
   _fallingGravityMultiplier: 5
+  _groundedTangentialDamping: 15
   _springSettings:
     equilibrium: 0
     frequencyHz: 1
@@ -5371,6 +5372,7 @@ MonoBehaviour:
   _springOrigin: {fileID: 7278705028743983519}
   _degreesForBoost: 300
   _boostMultiplier: 1.25
+  _debugLogs: 0
 --- !u!114 &7242671298774116549
 MonoBehaviour:
   m_ObjectHideFlags: 0
