@@ -14,6 +14,8 @@ public sealed class OverworldAvatar : NetworkBehaviour
     [SerializeField] Renderer[] _ghostRenderers;
     [SerializeField] Renderer[] _outlineRenderers;
     [SerializeField] int _shirtMaterialIndex = 1;
+    [SerializeField] AudioClip[] playerCabinSounds;
+    [SerializeField] AudioSource playerAudioSource;
 
     static readonly int Speed = Animator.StringToHash("Speed");
     static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
@@ -107,6 +109,7 @@ public sealed class OverworldAvatar : NetworkBehaviour
         {
             _outlineDirty = false;
             bool inside = CabinMinigame.IsInsideCabin(position);
+            if (inside != _outlineActive) PlayAudioRpc(inside);
             if (inside != _outlineActive) SetOutline(inside);
         }
         delta.y = 0f;
@@ -114,4 +117,16 @@ public sealed class OverworldAvatar : NetworkBehaviour
         Animator animator = _ghost.activeSelf ? _ghostAnimator : _animator;
         animator.SetFloat(Speed, Mathf.Min(delta.magnitude / Time.deltaTime, 4f), 0.1f, Time.deltaTime);
     }
+
+
+    [Rpc(SendTo.ClientsAndHost)]
+    void PlayAudioRpc(bool inside)
+    {
+        if (inside)
+            playerAudioSource.clip = playerCabinSounds[0];
+        else
+            playerAudioSource.clip = playerCabinSounds[1];
+        playerAudioSource.PlayOneShot(playerAudioSource.clip);
+    }
+
 }
