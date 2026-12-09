@@ -6,12 +6,7 @@ public class ArcadePlayerFlashlight : NetworkBehaviour
     [Header("ArcadePlayer Head")]
     [SerializeField] private Transform arcadePlayerHead;
 
-    private NetworkVariable<Quaternion> flashlightRotation =
-        new NetworkVariable<Quaternion>(
-            Quaternion.identity,
-            NetworkVariableReadPermission.Everyone,
-            NetworkVariableWritePermission.Owner
-        );
+    private NetworkVariable<Quaternion> flashlightRotation = new NetworkVariable<Quaternion>(Quaternion.identity, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
     private void Update()
     {
@@ -32,17 +27,3 @@ public class ArcadePlayerFlashlight : NetworkBehaviour
         }
     }
 }
-
-// using UnityEngine;
-// using Unity.Netcode;
-
-// public class ArcadePlayerFlashlight : MonoBehaviour
-// {
-//     [Header("ArcadePlayer Head")]
-//     [SerializeField] private Transform arcadePlayerHead;
-
-//     private void Update()
-//     {
-//         transform.rotation = arcadePlayerHead.rotation;
-//     }
-// }

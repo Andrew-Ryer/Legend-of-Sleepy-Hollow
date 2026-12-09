@@ -2,12 +2,15 @@ using UnityEngine;
 using Unity.Netcode;
 using System.Collections.Generic;
 
-public class ArcadeMap : MonoBehaviour
+public class ArcadeMapUI : MonoBehaviour
 {
-    [Header("Arcade Map")]
+    [Header("Arcade Map Reference")]
     [SerializeField] private Transform arcadeMap;
-    private float arcadeMapWidth = 150f;
-    private float arcadeMapHeight = 150f;
+    
+    private RectTransform arcadeMapRect;
+    
+    private float arcadeWidth = 150f;
+    private float arcadeHeight = 150f;
 
     [Header("Player Tracker")]
     [SerializeField] private RectTransform playerTracker;
@@ -15,12 +18,10 @@ public class ArcadeMap : MonoBehaviour
     [Header("Monster Tracker")]
     [SerializeField] private RectTransform monsterTracker;
 
-    [Header("Other Variables")]
+    [Header("Trackers")]
     private Dictionary<ulong, RectTransform> playerTrackers = new Dictionary<ulong, RectTransform>();
     private Dictionary<ulong, RectTransform> monsterTrackers = new Dictionary<ulong, RectTransform>();
-
-    private RectTransform arcadeMapRect;
-
+    
     private void Awake()
     {
         arcadeMapRect = GetComponent<RectTransform>();
@@ -34,12 +35,13 @@ public class ArcadeMap : MonoBehaviour
         }
 
         TrackPlayers();
+
         TrackMonsters();
     }
 
     private void TrackPlayers()
     {
-        ArcadePlayer[] players = FindObjectsByType<ArcadePlayer>(FindObjectsSortMode.None);
+        ArcadePlayer [] players = FindObjectsByType<ArcadePlayer>(FindObjectsSortMode.None);
 
         List<ulong> activePlayers = new List<ulong>();
 
@@ -63,7 +65,7 @@ public class ArcadeMap : MonoBehaviour
                 playerTrackers.Add(playerId, newPlayerTracker);
             }
 
-            UpdateTrackerPosition(player.transform,playerTrackers[playerId]);
+            UpdateTrackerPosition(player.transform, playerTrackers[playerId]);
         }
 
         RemoveTrackers(playerTrackers, activePlayers);
@@ -71,7 +73,7 @@ public class ArcadeMap : MonoBehaviour
 
     private void TrackMonsters()
     {
-        ArcadeMonster[] monsters = FindObjectsByType<ArcadeMonster>(FindObjectsSortMode.None);
+        ArcadeMonster [] monsters = FindObjectsByType<ArcadeMonster>(FindObjectsSortMode.None);
 
         List<ulong> activeMonsters = new List<ulong>();
 
@@ -95,7 +97,7 @@ public class ArcadeMap : MonoBehaviour
                 monsterTrackers.Add(monsterId, newMonsterTracker);
             }
 
-            UpdateTrackerPosition(monster.transform,monsterTrackers[monsterId]);
+            UpdateTrackerPosition(monster.transform, monsterTrackers[monsterId]);
         }
 
         RemoveTrackers(monsterTrackers, activeMonsters);
@@ -105,14 +107,13 @@ public class ArcadeMap : MonoBehaviour
     {
         Vector3 position = arcadeMap.InverseTransformPoint(target.position);
 
-        float x = Mathf.Clamp(position.x / arcadeMapWidth, -0.5f, 0.5f);
+        float x = Mathf.Clamp(position.x / arcadeWidth, -0.5f, 0.5f);
+        float y = Mathf.Clamp(position.z / arcadeHeight, -0.5f, 0.5f);
 
-        float y = Mathf.Clamp(position.z / arcadeMapHeight, -0.5f, 0.5f);
+        float arcadeX = x * arcadeMapRect.rect.width;
+        float arcadeY = y * arcadeMapRect.rect.height;
 
-        float arcadeMapX = x * arcadeMapRect.rect.width;
-        float arcadeMapY = y * arcadeMapRect.rect.height;
-
-        tracker.anchoredPosition = new Vector2(arcadeMapX, arcadeMapY);
+        tracker.anchoredPosition = new Vector2(arcadeX, arcadeY);
 
         tracker.localRotation = Quaternion.identity;
     }

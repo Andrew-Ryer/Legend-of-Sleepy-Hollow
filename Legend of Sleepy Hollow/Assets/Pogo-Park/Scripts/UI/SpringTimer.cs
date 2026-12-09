@@ -3,7 +3,7 @@ using System;
 using Unity.Netcode;
 using UnityEngine;
 
-// Optional countdown timer for the PogoPark game.
+// Countdown timer for the PogoPark game
 [RequireComponent(typeof(NetworkObject))]
 public class SpringTimer : NetworkBehaviour
 {
@@ -12,6 +12,7 @@ public class SpringTimer : NetworkBehaviour
     [SerializeField] bool countdownTimer;
     [SerializeField, Min(0f)] float countdownTime = 3f;
     [SerializeField] TMP_Text timerText;
+    [SerializeField] bool _debugLogs;
 
     const byte Waiting = 0;
     const byte Countdown = 1;
@@ -23,9 +24,15 @@ public class SpringTimer : NetworkBehaviour
     const byte CountdownTickCue = 1;
     const byte CountdownGoCue = 2;
 
-    readonly NetworkVariable<float> _remainingTime = new NetworkVariable<float>( 0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+    readonly NetworkVariable<float> _remainingTime = new NetworkVariable<float>(
+        0f,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server);
 
-    readonly NetworkVariable<byte> _state = new NetworkVariable<byte>(Waiting, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+    readonly NetworkVariable<byte> _state = new NetworkVariable<byte>(
+        Waiting,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server);
 
     float _serverRemainingTime;
     float _elapsedTime;
@@ -123,10 +130,14 @@ public class SpringTimer : NetworkBehaviour
         {
             _lastLoggedSecond = remainingSeconds;
 
-            Debug.Log(
-                _state.Value == Countdown
-                    ? $"Game starts in: {remainingSeconds}"
-                    : $"Time remaining: {remainingSeconds}");
+            if (_debugLogs)
+            {
+                Debug.Log(
+                    _state.Value == Countdown
+                        ? $"Game starts in: {remainingSeconds}"
+                        : $"Time remaining: {remainingSeconds}",
+                    this);
+            }
         }
 
         if (_serverRemainingTime <= 0f)
@@ -152,7 +163,9 @@ public class SpringTimer : NetworkBehaviour
 
                 if (endGameWhenTimeRunsOut)
                 {
-                    Debug.Log("Game Over!");
+                    if (_debugLogs)
+                        Debug.Log("Game Over!", this);
+
                     Time.timeScale = 0f;
                 }
             }
@@ -218,7 +231,9 @@ public class SpringTimer : NetworkBehaviour
 
         _lastDisplayedSecond = displayedSeconds;
 
-        timerText.text = _state.Value == Countdown ? $"Starting in\n{displayedSeconds}" : $"Time\n{displayedSeconds / 60}:{displayedSeconds % 60:00}";
+        timerText.text = _state.Value == Countdown
+            ? $"Starting in\n{displayedSeconds}"
+            : $"Time\n{displayedSeconds / 60}:{displayedSeconds % 60:00}";
     }
 
     public void PlayPlayerFinishedSound(Vector3 position)
@@ -231,6 +246,18 @@ public class SpringTimer : NetworkBehaviour
     {
         if (IsServer && IsSpawned)
             VictoryAudioRpc();
+    }
+
+    public void PlayRaceIncompleteSound()
+    {
+        if (IsServer && IsSpawned)
+            RaceIncompleteAudioRpc();
+    }
+
+    public void PlayNoPlayersFinishedSound()
+    {
+        if (IsServer && IsSpawned)
+            NoPlayersFinishedAudioRpc();
     }
 
     [Rpc(SendTo.ClientsAndHost)]
@@ -267,6 +294,18 @@ public class SpringTimer : NetworkBehaviour
     void VictoryAudioRpc()
     {
         SpringAudioManager.Instance?.PlayVictory();
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    void RaceIncompleteAudioRpc()
+    {
+        SpringAudioManager.Instance?.PlayRaceIncomplete();
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    void NoPlayersFinishedAudioRpc()
+    {
+        SpringAudioManager.Instance?.PlayNoPlayersFinished();
     }
 
     public float UpdateTimer()

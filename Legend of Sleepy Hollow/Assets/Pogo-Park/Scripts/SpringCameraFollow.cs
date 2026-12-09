@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Unity.Cinemachine;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 /*
  * FollowCamera holds the camera at a fixed offset from a target. The offset is
@@ -14,11 +15,13 @@ public class SpringCameraFollow : MonoBehaviour
 {
     [SerializeField] CinemachineCamera _cinemachineCamera;
     [SerializeField] CinemachineTargetGroup _targetGroup;
-    [SerializeField] Transform _finishLine;
-    [SerializeField] float _playerWeight = 1f;
-    [SerializeField] float _playerRadius = 1f;
-    [SerializeField] float _finishLineWeight = 1f;
-    [SerializeField] float _finishLineRadius = 1f;
+    [SerializeField] Transform _middleTarget;
+    [SerializeField, Min(0f)] float _playerWeight = 1f;
+    [SerializeField, Min(0f)] float _playerRadius = 5.5f;
+    [FormerlySerializedAs("_finishLineWeight")]
+    [SerializeField, Min(0f)] float _mapFocusWeight = 0.35f;
+    [FormerlySerializedAs("_finishLineRadius")]
+    [SerializeField, Min(0f)] float _mapFocusRadius = 6f;
 
     readonly HashSet<Transform> _trackedPlayers = new();
     readonly HashSet<Transform> _playersThisFrame = new();
@@ -49,8 +52,13 @@ public class SpringCameraFollow : MonoBehaviour
         _cinemachineCamera.Follow = _targetGroup.transform;
         _cinemachineCamera.LookAt = _targetGroup.transform;
 
-        if (_finishLine != null && _targetGroup.FindMember(_finishLine) < 0)
-            _targetGroup.AddMember(_finishLine, _finishLineWeight, _finishLineRadius);
+        if (_middleTarget != null)
+        {
+            if (_targetGroup.FindMember(_middleTarget) >= 0)
+                _targetGroup.RemoveMember(_middleTarget);
+
+            _targetGroup.AddMember(_middleTarget, _mapFocusWeight, _mapFocusRadius);
+        }
     }
 
     void Update()
@@ -65,8 +73,7 @@ public class SpringCameraFollow : MonoBehaviour
             {
                 if (networkObject == null ||
                     !networkObject.IsPlayerObject ||
-                    !networkObject.TryGetComponent(out SpringPlayerMovementInput player) ||
-                    player.HasFinished)
+                    !networkObject.TryGetComponent(out SpringPlayerMovementInput player))
                 {
                     continue;
                 }
@@ -74,9 +81,11 @@ public class SpringCameraFollow : MonoBehaviour
                 Transform playerTransform = networkObject.transform;
                 _playersThisFrame.Add(playerTransform);
 
-                if (_trackedPlayers.Add(playerTransform) &&
-                    _targetGroup.FindMember(playerTransform) < 0)
+                if (_trackedPlayers.Add(playerTransform))
                 {
+                    if (_targetGroup.FindMember(playerTransform) >= 0)
+                        _targetGroup.RemoveMember(playerTransform);
+
                     _targetGroup.AddMember(
                         playerTransform,
                         _playerWeight,
