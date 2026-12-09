@@ -23,6 +23,8 @@ public class KitchenMovement : NetworkBehaviour
     // [SerializeField] AudioClip[] footstepSounds;
     [SerializeField] AudioSource footstepsAudioSource;
     [SerializeField] float pitchVariation = 0.2f;
+    [SerializeField] KitchenTimer timer;
+
 
     public float speed = 5f;
     public ulong OwnerClientId => NetworkObject.OwnerClientId;
@@ -39,6 +41,7 @@ public class KitchenMovement : NetworkBehaviour
     private bool hasMovementInput;
     private void Awake()
     {
+        timer = FindFirstObjectByType<KitchenTimer>();
         mortalRb = mortalPrefab.GetComponent<Rigidbody>();
         ghostRb = ghostPrefab.GetComponent<Rigidbody>();
     }
@@ -134,10 +137,13 @@ public class KitchenMovement : NetworkBehaviour
 
         float horizontalDirection = 0f;
         float verticalDirection = 0f;
-        if (Keyboard.current.aKey.isPressed) horizontalDirection -= 1f;
-        if (Keyboard.current.dKey.isPressed) horizontalDirection += 1f;
-        if (Keyboard.current.sKey.isPressed) verticalDirection -= 1f;
-        if (Keyboard.current.wKey.isPressed) verticalDirection += 1f;
+        if (timer.countDownStarter.Value == true)
+        {
+            if (Keyboard.current.aKey.isPressed) horizontalDirection -= 1f;
+            if (Keyboard.current.dKey.isPressed) horizontalDirection += 1f;
+            if (Keyboard.current.sKey.isPressed) verticalDirection -= 1f;
+            if (Keyboard.current.wKey.isPressed) verticalDirection += 1f;
+        }
         HandleShoot();
 
         Vector3 forward = cameraTransform.forward;
@@ -168,7 +174,10 @@ public class KitchenMovement : NetworkBehaviour
     {
         if (rpcParams.Receive.SenderClientId != OwnerClientId)
             return;
-
+        if (!timer.countDownStarter.Value)
+        {
+            return;
+        }
         serverMoveDirection = Vector3.ClampMagnitude(direction, 1f);
         hasMovementInput = serverMoveDirection != Vector3.zero;
     }
@@ -224,7 +233,7 @@ public class KitchenMovement : NetworkBehaviour
     static Vector3 GetLanePosition(ulong ownerClientId)
     {
         float laneZ = FirstPlayerLaneZ - (ownerClientId * PlayerLaneSpacing);
-        return new Vector3(0f, 0f, laneZ);
+        return new Vector3(0f, 0f, 0f);
     }
 
     void MaintainServerLane()
