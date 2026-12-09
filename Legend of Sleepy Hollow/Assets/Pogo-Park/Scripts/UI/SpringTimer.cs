@@ -24,9 +24,15 @@ public class SpringTimer : NetworkBehaviour
     const byte CountdownTickCue = 1;
     const byte CountdownGoCue = 2;
 
-    readonly NetworkVariable<float> _remainingTime = new NetworkVariable<float>( 0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+    readonly NetworkVariable<float> _remainingTime = new NetworkVariable<float>(
+        0f,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server);
 
-    readonly NetworkVariable<byte> _state = new NetworkVariable<byte>(Waiting, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+    readonly NetworkVariable<byte> _state = new NetworkVariable<byte>(
+        Waiting,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server);
 
     float _serverRemainingTime;
     float _elapsedTime;
@@ -126,7 +132,11 @@ public class SpringTimer : NetworkBehaviour
 
             if (_debugLogs)
             {
-                Debug.Log(_state.Value == Countdown ? $"Game starts in: {remainingSeconds}" : $"Time remaining: {remainingSeconds}", this);
+                Debug.Log(
+                    _state.Value == Countdown
+                        ? $"Game starts in: {remainingSeconds}"
+                        : $"Time remaining: {remainingSeconds}",
+                    this);
             }
         }
 
@@ -155,6 +165,7 @@ public class SpringTimer : NetworkBehaviour
                 {
                     if (_debugLogs)
                         Debug.Log("Game Over!", this);
+
                     Time.timeScale = 0f;
                 }
             }
@@ -220,7 +231,9 @@ public class SpringTimer : NetworkBehaviour
 
         _lastDisplayedSecond = displayedSeconds;
 
-        timerText.text = _state.Value == Countdown ? $"Starting in\n{displayedSeconds}" : $"Time\n{displayedSeconds / 60}:{displayedSeconds % 60:00}";
+        timerText.text = _state.Value == Countdown
+            ? $"Starting in\n{displayedSeconds}"
+            : $"Time\n{displayedSeconds / 60}:{displayedSeconds % 60:00}";
     }
 
     public void PlayPlayerFinishedSound(Vector3 position)
@@ -233,6 +246,18 @@ public class SpringTimer : NetworkBehaviour
     {
         if (IsServer && IsSpawned)
             VictoryAudioRpc();
+    }
+
+    public void PlayRaceIncompleteSound()
+    {
+        if (IsServer && IsSpawned)
+            RaceIncompleteAudioRpc();
+    }
+
+    public void PlayNoPlayersFinishedSound()
+    {
+        if (IsServer && IsSpawned)
+            NoPlayersFinishedAudioRpc();
     }
 
     [Rpc(SendTo.ClientsAndHost)]
@@ -269,6 +294,18 @@ public class SpringTimer : NetworkBehaviour
     void VictoryAudioRpc()
     {
         SpringAudioManager.Instance?.PlayVictory();
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    void RaceIncompleteAudioRpc()
+    {
+        SpringAudioManager.Instance?.PlayRaceIncomplete();
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    void NoPlayersFinishedAudioRpc()
+    {
+        SpringAudioManager.Instance?.PlayNoPlayersFinished();
     }
 
     public float UpdateTimer()

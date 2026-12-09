@@ -465,35 +465,42 @@ public class ArcadePlayer : NetworkBehaviour
     }
     
     [Rpc(SendTo.Server)]
-    private void RepairArcadeMachineRpc(ulong machineId)
+    private void RepairArcadeMachineRpc(ulong machineId,RpcParams rpcParams = default)
     {
+        ulong clientId = rpcParams.Receive.SenderClientId;
+        
+        if (!IsSpawned || clientId != OwnerClientId)
+        {
+            return;
+        }
+        
         if (!NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(machineId, out NetworkObject machineObject))
         {
             return;
         }
-    
+        
         ArcadeMachine machine = machineObject.GetComponent<ArcadeMachine>();
-    
-        if (machine == null)
+        
+        if (machine == null || machine.AlreadyFixed)
         {
             return;
         }
-    
+        
         ArcadeGameManager gameManager = FindAnyObjectByType<ArcadeGameManager>();
-    
-        if (!gameManager.GameStarted || gameManager.GameEnded)
+        
+        if (gameManager == null || !gameManager.GameStarted || gameManager.GameEnded)
         {
             return;
         }
-    
+        
         float distance = Vector3.Distance(transform.position, machine.transform.position);
-    
+        
         if (distance > arcadeMachineInteractionRange)
         {
             return;
         }
-    
-        machine.RepairMachine();
+        
+        machine.RepairMachine(clientId);
     }
     
     private void OnFlash(InputAction.CallbackContext ctx)
