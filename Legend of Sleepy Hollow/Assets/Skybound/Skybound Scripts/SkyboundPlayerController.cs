@@ -25,6 +25,17 @@ public class SkyboundPlayerController : NetworkBehaviour
     [Header("Player Sounds")]
     [SerializeField] AudioClip jump;
 
+    [Header("Player Characters")]
+    [SerializeField] private GameObject mortalPrefab;
+    [SerializeField] private GameObject ghostPrefab;
+
+    private void Awake()
+    {
+        mortalPrefab.SetActive(true);
+        ghostPrefab.SetActive(false);
+
+    }
+
     public override void OnNetworkSpawn()
     {
         _characterController.enabled = IsOwner;
@@ -38,6 +49,7 @@ public class SkyboundPlayerController : NetworkBehaviour
         {
             _cameraTransform = Camera.main.transform;
         }
+        StartCoroutine(CheckRosterAfterSpawn());
     }
 
     public override void OnNetworkDespawn()
@@ -46,6 +58,49 @@ public class SkyboundPlayerController : NetworkBehaviour
         {
             _moveAction.action.Disable();
         }
+    }
+
+    void ApplyPlayerPrefab()
+    {
+        if (PlayerRoster.Local == null)
+        {
+            return;
+        }
+        var entry = PlayerRoster.Local.FindByClientId(OwnerClientId);
+        if(!entry.HasValue)
+        {
+            return;
+        }
+        var player = entry.Value;
+        bool isGhost = player.Team == GameTeam.Ghost;
+        if(mortalPrefab != null)
+        {
+            mortalPrefab.SetActive(!isGhost);
+        }
+        if(ghostPrefab != null)
+        {
+            ghostPrefab.SetActive(isGhost);
+        }
+
+    }
+
+    private System.Collections.IEnumerator CheckRosterAfterSpawn(){
+        while (PlayerRoster.Local == null){
+            yield return null;
+        }
+        var entry = PlayerRoster.Local.FindByClientId(OwnerClientId);
+        while(!entry.HasValue){
+            yield return new WaitForSeconds(0.5f);
+            if(PlayerRoster.Local == null){
+                continue;
+            }
+            entry = PlayerRoster.Local.FindByClientId(OwnerClientId);
+           
+        }
+         var player = entry.Value;
+            ApplyPlayerPrefab();
+
+            Debug.Log($"Team: {player.Team}");
     }
 
     public void Respawn()
