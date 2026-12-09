@@ -11032,10 +11032,10 @@ GameObject:
   m_Component:
   - component: {fileID: 238525395}
   - component: {fileID: 238525396}
-  - component: {fileID: 238525397}
+  - component: {fileID: 238525399}
   - component: {fileID: 238525398}
   m_Layer: 0
-  m_Name: SpawnManager
+  m_Name: MoSpawnManager
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -11087,23 +11087,6 @@ MonoBehaviour:
   AutoObjectParentSync: 1
   SyncOwnerTransformWhenParented: 1
   AllowOwnerToParent: 0
---- !u!114 &238525397
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 238525394}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0bad128e37a9f854e9c3510435b41887, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SpawnManager
-  spawnpoint1: {fileID: 1972440869}
-  spawnpoint2: {fileID: 301709213}
-  spawnpoint3: {fileID: 1306534801}
-  spawnpoint4: {fileID: 458830484}
-  networkManager: {fileID: 773350616}
 --- !u!114 &238525398
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11116,8 +11099,27 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1007128f51f244b0ca03c0c998cd8e37, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MoSpawnApproval
-  _networkManager: {fileID: 773350616}
-  _spawnManager: {fileID: 238525397}
+  networkManager: {fileID: 773350616}
+  moSpawnManager: {fileID: 238525399}
+  ghostPlanePrefab: {fileID: 5812966747555088641, guid: 817038d40fc414310b69827a1427ab94, type: 3}
+  mortalPlanePrefab: {fileID: 5812966747555088641, guid: 9210ca7a6473f4b16a12664d9c844eaa, type: 3}
+--- !u!114 &238525399
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 238525394}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 71d9ef5a7a74f4c8796ed5f4ad9892a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MoSpawnManager
+  spawnpoint1: {fileID: 1972440869}
+  spawnpoint2: {fileID: 301709213}
+  spawnpoint3: {fileID: 1306534801}
+  spawnpoint4: {fileID: 458830484}
+  networkManager: {fileID: 773350616}
 --- !u!1 &242488620
 GameObject:
   m_ObjectHideFlags: 0
@@ -36300,6 +36302,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SessionManager
   _networkManager: {fileID: 773350616}
   _transport: {fileID: 773350615}
+  _rosterPrefab: {fileID: 0}
 --- !u!4 &760199246
 Transform:
   m_ObjectHideFlags: 0
@@ -36899,7 +36902,7 @@ MonoBehaviour:
   NetworkConfig:
     ProtocolVersion: 0
     NetworkTransport: {fileID: 773350615}
-    PlayerPrefab: {fileID: 5812966747555088641, guid: ecdb5d747299a473696c5683bedba0f8, type: 3}
+    PlayerPrefab: {fileID: 7114685912064166219, guid: 159c95498d21c4ccda429c2b732217a5, type: 3}
     Prefabs:
       NetworkPrefabsLists:
       - {fileID: 11400000, guid: 97b4fd2d59902a93bbd025a912c725b5, type: 2}
