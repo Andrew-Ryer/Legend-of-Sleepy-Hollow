@@ -16599,8 +16599,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SpringAudioManager
   _musicSource: {fileID: 1820553857}
-  _backgroundMusic: {fileID: 0}
-  _musicVolume: 100
+  _backgroundMusic: {fileID: 8300000, guid: 629b032866ac99c43a4499526f78e117, type: 3}
+  _musicVolume: 50
   _effectsVolume: 50
   _springChargeLoop: {fileID: 8300000, guid: 726085cde7e80dd41ac95993f68c585d, type: 3}
   _jumpSounds:
