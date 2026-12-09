@@ -23,7 +23,7 @@ public class ArcadeGameManager : NetworkBehaviour
     public TextMeshProUGUI playerDiedTMP;
 
     [Header("Game Properties")]
-    public int requiredPlayers = 2;
+    public int requiredPlayers = 1;
     public const float GameDuration = 300f;
 
     [Header("Arcade Player Prefabs")]
@@ -126,6 +126,8 @@ public class ArcadeGameManager : NetworkBehaviour
                 {
                     gameTimer.Value = 0f;
 
+                    gameLoseTMP.text = "LOSERS\nTime Ran Out And You're All DEAD!";
+                    gameLoseTMP.fontSize = 100;
                     gameWon.Value = false;
                     gameEnded.Value = true;
                 }
@@ -268,6 +270,8 @@ public class ArcadeGameManager : NetworkBehaviour
 
         if (gameWon.Value)
         {
+            gameWonTMP.text = "WINNERS\nAll Arcade Machines FIXED!";
+            gameWonTMP.fontSize = 100;
             winTheme.Play();
         }
         else
@@ -333,6 +337,8 @@ public class ArcadeGameManager : NetworkBehaviour
 
         if (alivePlayers == 0)
         {
+            gameLoseTMP.text = "LOSERS\nAll Players Have Failed And DIED!";
+            gameLoseTMP.fontSize = 100;
             gameWon.Value = false;
             gameEnded.Value = true;
         }
@@ -353,8 +359,6 @@ public class ArcadeGameManager : NetworkBehaviour
         }
 
         PlayerRoster.AddPoints(player.Value.PlayerId, 10);
-
-
     }
 
     private void CheckReturnToOverworld()
