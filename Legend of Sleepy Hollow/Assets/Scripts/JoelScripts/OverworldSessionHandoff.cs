@@ -54,6 +54,7 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
     const string AlreadyConnected = "This player is already connected.";
     const string IncompatiblePlayer = "This player is using an incompatible game build.";
     const string KitchenScene = "Kitchen Fighters";
+    const string PogoScene = "PogoParkTestingScene";
     const string RelayProtocol = "dtls";
     public static OverworldSessionHandoff Local { get; private set; }
     public static event Action<SessionManager.SessionChangedArgs> StateChanged;
@@ -232,6 +233,9 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
         Unbind();
         _manager = owner;
         _transport = (UnityTransport)owner.NetworkConfig.NetworkTransport;
+        // Scene sync and the return snapshot can arrive in the same burst as
+        // gameplay packets. The stock 128-slot queue dropped packets with three peers.
+        _transport.MaxPacketQueueSize = Math.Max(_transport.MaxPacketQueueSize, 512);
         _connectionIdentities.Clear();
         _approveAll = !owner.NetworkConfig.ConnectionApproval;
         owner.NetworkConfig.ConnectionApproval = true;
@@ -451,8 +455,21 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
         }
     }
 
+    void StopPogoSpawnRecentering()
+    {
+        if (SceneManager.GetActiveScene().name == PogoScene &&
+            FindFirstObjectByType<SpringPlayerSpawnPositionHandler>() is { } spawns)
+            spawns.enabled = false;
+    }
+
     public void Travel(string scene)
     {
+        // Pogo's native return can replace its players even when a guest has
+        // already requested travel. Do not recenter replacement Overworld avatars.
+        if (_manager is { IsServer: true } && scene == PlayerRoster.OverworldScene &&
+            _manager.NetworkConfig.PlayerPrefab is { } prefab && !prefab.GetComponent<SpringPlayerMovementInput>())
+            StopPogoSpawnRecentering();
+
         if (_manager == null || !_manager.IsConnectedClient || _manager.ShutdownInProgress ||
             IsTravelling || IsRecoveryBlocking || !Handles(scene)) return;
         if (_manager.IsServer) BeginTravel(scene);
@@ -628,6 +645,7 @@ public sealed partial class OverworldSessionHandoff : MonoBehaviour
 
     void CommitPreparedTravel(CommitSnapshot snapshot)
     {
+        StopPogoSpawnRecentering();
         _players = snapshot.players;
         _completed = snapshot.completed;
         if (snapshot.route != null) ApplyRoute(snapshot.route);
