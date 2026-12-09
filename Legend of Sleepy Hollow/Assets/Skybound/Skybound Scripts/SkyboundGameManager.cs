@@ -1,19 +1,21 @@
 using System;
 using System.Linq;
 using Unity.Netcode;
+using UnityEditor.Experimental.GraphView;
 using UnityEngine;
 
 public class SkyboundGamemanager : NetworkBehaviour
 {
     public static SkyboundGamemanager Instance { get; private set; }
-
-    [SerializeField] SpawnPoints _spawnPointsHandler;
     public NetworkVariable<bool> IsGameStarted = new NetworkVariable<bool>(false);
 
     [SerializeField] private int fallbackExpectedPlayerCount = 3;
     [SerializeField] private ReturnToOverworld returnToOverworld;
     [SerializeField] private float returnToOverworldDelay = 10f;
+    [SerializeField] private GameObject[] maps;
 
+    private SpawnPoints _spawnPointsHandler;
+    private GameObject currentMap;
     private int expectedPlayerCount = 3;
     private float returnCountdown = -1f;
     public static event Action OnGameStarted;
@@ -22,6 +24,23 @@ public class SkyboundGamemanager : NetworkBehaviour
     {
         if (Instance == null) Instance = this;
         else Destroy(gameObject);
+    }
+
+    private void Start()
+    {
+        int mapIndex = UnityEngine.Random.Range(0, maps.Length);
+        foreach (GameObject map in maps)
+        {
+            if (maps[mapIndex] != map)
+            {
+                map.SetActive(false);
+            } else
+            {
+                map.SetActive(true);
+                currentMap = map;
+            }
+        }
+
     }
 
     public override void OnNetworkSpawn()
@@ -86,11 +105,17 @@ public class SkyboundGamemanager : NetworkBehaviour
 
     public Vector3 GetRandomSpawnPosition()
     {
+        if (_spawnPointsHandler == null && currentMap != null)
+        {
+            _spawnPointsHandler = currentMap.GetComponentInChildren<SpawnPoints>();
+        }
+
         if (_spawnPointsHandler != null)
         {
             return _spawnPointsHandler.GetRandomSpawnPosition();
         }
 
+        Debug.LogWarning("SpawnPoints handler not found on currentMap; returning Vector3.up fallback.");
         return Vector3.up;
     }
 
