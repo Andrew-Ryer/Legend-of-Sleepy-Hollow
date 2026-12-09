@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 public class SpringAudioManager : MonoBehaviour
 {
@@ -22,9 +23,15 @@ public class SpringAudioManager : MonoBehaviour
     [SerializeField] AudioClip _countdownGo;
     [SerializeField] AudioClip _playerFinished;
     [SerializeField] AudioClip _victory;
+    [SerializeField] AudioClip _raceIncomplete;
+    [SerializeField] AudioClip _noPlayersFinished;
+
+    [FormerlySerializedAs("_hazardRespawn")]
     [SerializeField] AudioClip _error;
 
-    // Retained as fallbacks for older scenes that used one jump and landing clip
+    [SerializeField] AudioClip _sawSpinLoop;
+    [SerializeField, Range(0f, 1f)] float _sawSpinVolumeMultiplier = 0.5f;
+
     [SerializeField, HideInInspector] AudioClip _jump;
     [SerializeField, HideInInspector] AudioClip _land;
 
@@ -33,6 +40,7 @@ public class SpringAudioManager : MonoBehaviour
     [SerializeField, Min(0f)] float _minimumCollisionSpeed = 1.5f;
 
     readonly Dictionary<ulong, AudioSource> _chargeLoops = new();
+    readonly Dictionary<ulong, AudioSource> _sawLoops = new();
     readonly List<AudioSource> _oneShots = new();
 
     void Awake()
@@ -77,11 +85,8 @@ public class SpringAudioManager : MonoBehaviour
         if (_musicSource != null)
             _musicSource.volume = _musicVolume / 100f;
 
-        foreach (AudioSource source in _chargeLoops.Values)
-        {
-            if (source != null)
-                source.volume = _effectsVolume / 100f;
-        }
+        UpdateLoopVolumes(_chargeLoops, 1f);
+        UpdateLoopVolumes(_sawLoops, _sawSpinVolumeMultiplier);
 
         for (int i = _oneShots.Count - 1; i >= 0; i--)
         {
@@ -92,25 +97,40 @@ public class SpringAudioManager : MonoBehaviour
         }
     }
 
+    void UpdateLoopVolumes(
+        Dictionary<ulong, AudioSource> sources,
+        float volumeMultiplier)
+    {
+        foreach (AudioSource source in sources.Values)
+        {
+            if (source != null)
+            {
+                source.volume =
+                    (_effectsVolume / 100f) * volumeMultiplier;
+            }
+        }
+    }
+
     public void SetChargeLoop(ulong playerId, Transform player, bool play)
     {
         if (!play)
         {
-            if (_chargeLoops.TryGetValue(playerId, out AudioSource existing))
-            {
-                if (existing != null)
-                    Destroy(existing.gameObject);
-
-                _chargeLoops.Remove(playerId);
-            }
-
+            StopLoop(_chargeLoops, playerId);
             return;
         }
 
-        if (_springChargeLoop == null || player == null || _chargeLoops.ContainsKey(playerId))
+        if (_springChargeLoop == null ||
+            player == null ||
+            _chargeLoops.ContainsKey(playerId))
+        {
             return;
+        }
 
-        AudioSource source = CreateSource("Spring Charge Loop", player, _springChargeLoop, true);
+        AudioSource source = CreateSource(
+            "Spring Charge Loop",
+            player,
+            _springChargeLoop,
+            true);
 
         _chargeLoops[playerId] = source;
         source.Play();
@@ -119,6 +139,45 @@ public class SpringAudioManager : MonoBehaviour
     public void StopChargeLoop(ulong playerId)
     {
         SetChargeLoop(playerId, null, false);
+    }
+
+    public void SetSawSpinLoop(ulong sawId, Transform saw, bool play)
+    {
+        if (!play)
+        {
+            StopLoop(_sawLoops, sawId);
+            return;
+        }
+
+        if (_sawSpinLoop == null ||
+            saw == null ||
+            _sawLoops.ContainsKey(sawId))
+        {
+            return;
+        }
+
+        AudioSource source = CreateSource(
+            "Saw Spin Loop",
+            saw,
+            _sawSpinLoop,
+            true);
+
+        source.volume =
+            (_effectsVolume / 100f) * _sawSpinVolumeMultiplier;
+
+        _sawLoops[sawId] = source;
+        source.Play();
+    }
+
+    void StopLoop(Dictionary<ulong, AudioSource> loops, ulong id)
+    {
+        if (!loops.TryGetValue(id, out AudioSource source))
+            return;
+
+        if (source != null)
+            Destroy(source.gameObject);
+
+        loops.Remove(id);
     }
 
     public int GetRandomJumpSoundIndex()
@@ -141,10 +200,14 @@ public class SpringAudioManager : MonoBehaviour
         if (clip == null)
             clip = _jump;
 
-        // Lower pitch makes the powered jump sound deeper and longer
+        // Lower pitch makes the powered jump sound deeper and longer.
         float pitch = powered ? 0.75f : 1f;
 
-        PlayOneShot(clip, position, powered ? "Powered Jump" : "Jump", pitch);
+        PlayOneShot(
+            clip,
+            position,
+            powered ? "Powered Jump" : "Jump",
+            pitch);
     }
 
     public void PlayBoostReady(Vector3 position)
@@ -172,17 +235,32 @@ public class SpringAudioManager : MonoBehaviour
 
     public void PlayCountdownStart()
     {
-        PlayOneShot(_countdownStart, transform.position, "Countdown Start", 1f, false);
+        PlayOneShot(
+            _countdownStart,
+            transform.position,
+            "Countdown Start",
+            1f,
+            false);
     }
 
     public void PlayCountdownTick()
     {
-        PlayOneShot(_countdownTick, transform.position, "Countdown Tick", 1f, false);
+        PlayOneShot(
+            _countdownTick,
+            transform.position,
+            "Countdown Tick",
+            1f,
+            false);
     }
 
     public void PlayCountdownGo()
     {
-        PlayOneShot(_countdownGo, transform.position, "Countdown Go", 1f, false);
+        PlayOneShot(
+            _countdownGo,
+            transform.position,
+            "Countdown Go",
+            1f,
+            false);
     }
 
     public void PlayPlayerFinished(Vector3 position)
@@ -192,7 +270,42 @@ public class SpringAudioManager : MonoBehaviour
 
     public void PlayVictory()
     {
-        PlayOneShot(_victory, transform.position, "Victory", 1f, false);
+        PlayOneShot(
+            _victory,
+            transform.position,
+            "Victory",
+            1f,
+            false);
+    }
+
+    public void PlayRaceIncomplete()
+    {
+        PlayOneShot(
+            _raceIncomplete,
+            transform.position,
+            "Race Incomplete",
+            1f,
+            false);
+    }
+
+    public void PlayNoPlayersFinished()
+    {
+        PlayOneShot(
+            _noPlayersFinished,
+            transform.position,
+            "No Players Finished",
+            1f,
+            false);
+    }
+
+    public void PlayError(Vector3 position)
+    {
+        PlayOneShot(_error, position, "Error");
+    }
+
+    public void PlayHazardRespawn(Vector3 position)
+    {
+        PlayError(position);
     }
 
     public bool IsCollisionLoudEnough(float relativeSpeed)
@@ -244,7 +357,11 @@ public class SpringAudioManager : MonoBehaviour
         return GetClipAt(clips, PickRandomIndex(clips));
     }
 
-    AudioSource CreateSource(string objectName, Transform parent, AudioClip clip, bool loop)
+    AudioSource CreateSource(
+        string objectName,
+        Transform parent,
+        AudioClip clip,
+        bool loop)
     {
         GameObject soundObject = new GameObject(objectName);
 
@@ -265,7 +382,12 @@ public class SpringAudioManager : MonoBehaviour
         return source;
     }
 
-    void PlayOneShot(AudioClip clip, Vector3 position, string objectName, float pitch = 1f, bool spatial = true)
+    void PlayOneShot(
+        AudioClip clip,
+        Vector3 position,
+        string objectName,
+        float pitch = 1f,
+        bool spatial = true)
     {
         if (clip == null)
             return;
@@ -273,7 +395,6 @@ public class SpringAudioManager : MonoBehaviour
         pitch = Mathf.Max(0.01f, pitch);
 
         AudioSource source = CreateSource(objectName, null, clip, false);
-
         source.transform.position = position;
         source.pitch = pitch;
 
@@ -283,12 +404,6 @@ public class SpringAudioManager : MonoBehaviour
         _oneShots.Add(source);
         source.Play();
 
-        float playbackDuration = clip.length / pitch;
-        Destroy(source.gameObject, playbackDuration + 0.1f);
-    }
-
-    public void PlayError(Vector3 position)
-    {
-        PlayOneShot(_error, position, "Error");
+        Destroy(source.gameObject, clip.length / pitch + 0.1f);
     }
 }

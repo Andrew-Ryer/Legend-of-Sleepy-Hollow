@@ -16,11 +16,19 @@ public class ScoreboardUI : MonoBehaviour
         public Image background;
     }
 
+    [Header("References")]
     [SerializeField] RaceProgressTracker _raceProgressTracker;
     [SerializeField] RectTransform _slotContainer;
+    [SerializeField] RectTransform _scoreboardFrame;
+    
+    [Header("Sizing")]
+    [SerializeField, Min(1)] int _startingSlotCapacity = 4;
+    [SerializeField, Min(1f)] float _rowSpacing = 20f;
 
+    const int MinimumVisibleSlots = 3;
     const float RefreshIntervalSeconds = 0.2f;
     float _nextRefreshTime;
+    float _panelChromeHeight;
     CanvasGroup _canvasGroup;
     readonly List<ScoreboardSlot> _slots = new();
     readonly Color[] _placeColors = new Color[4];
@@ -28,23 +36,35 @@ public class ScoreboardUI : MonoBehaviour
     void Awake()
     {
         _canvasGroup = GetComponent<CanvasGroup>();
-        if (_canvasGroup == null)
-            _canvasGroup = gameObject.AddComponent<CanvasGroup>();
 
         if (_raceProgressTracker == null)
             _raceProgressTracker = FindFirstObjectByType<RaceProgressTracker>();
 
-        if (_slotContainer == null || _slotContainer == transform)
+        if (_slotContainer == null)
         {
             Transform background = transform.Find("Background");
-            _slotContainer = background != null
-                ? background as RectTransform
-                : transform as RectTransform;
+            _slotContainer = background as RectTransform;
         }
 
-        SetVisible(false);
+        if (_slotContainer == null)
+        {
+            Debug.LogError("ScoreboardUI needs its Background RectTransform assigned as Slot Container.", this);
+            enabled = false;
+            return;
+        }
+
+        if (_scoreboardFrame == null)
+            _scoreboardFrame = _slotContainer.Find("Frame") as RectTransform;
+
+        if (_scoreboardFrame != null)
+            StretchFrameToBackground();
+
         LoadPlaceColors();
         FindSlots();
+
+        _panelChromeHeight = Mathf.Max(0f, _slotContainer.rect.height - (_rowSpacing * _startingSlotCapacity));
+
+        SetVisible(false);
     }
 
     void Update()
@@ -57,43 +77,91 @@ public class ScoreboardUI : MonoBehaviour
         bool shouldShow = _raceProgressTracker.RaceFinished && players.Count > 0;
         SetVisible(shouldShow);
 
+        if (!shouldShow)
+        {
+            foreach (ScoreboardSlot slot in _slots)
+            {
+                if (slot.slot != null)
+                    slot.slot.gameObject.SetActive(false);
+            }
+
+            return;
+        }
+
+        int visibleCount = Mathf.Max(MinimumVisibleSlots, players.Count);
+        EnsureSlotCount(visibleCount);
+        visibleCount = Mathf.Min(visibleCount, _slots.Count);
+
+        if (visibleCount == 0)
+            return;
+
         for (int i = 0; i < _slots.Count; i++)
         {
             ScoreboardSlot slot = _slots[i];
-            bool hasPlayer = shouldShow && i < players.Count;
-            if (slot.slot != null)
-                slot.slot.gameObject.SetActive(hasPlayer);
+            bool showSlot = i < visibleCount;
 
-            if (!hasPlayer)
+            if (slot.slot != null)
+                slot.slot.gameObject.SetActive(showSlot);
+
+            if (!showSlot)
                 continue;
 
-            RaceProgressTracker.PlayerProgress player = players[i];
-            if (slot.playerText != null)
-                slot.playerText.text = $"{i + 1}{GetPlaceSuffix(i + 1)} Place: {player.PlayerName}";
+            slot.slot.anchoredPosition = GetSlotPosition(i);
 
-            if (slot.timeAndPointsText != null)
+            if (i < players.Count)
             {
-                slot.timeAndPointsText.text = player.HasFinished
-                    ? $"{player.FinishTime:F3}s ({player.Points} points)"
-                    : $"{Mathf.RoundToInt(player.Progress)}% ({player.Points} points)";
+                RaceProgressTracker.PlayerProgress player = players[i];
+
+                if (slot.playerText != null)
+                {
+                    slot.playerText.text = $"{i + 1}{GetPlaceSuffix(i + 1)} Place: {player.PlayerName}";
+                }
+
+                if (slot.timeAndPointsText != null)
+                {
+                    slot.timeAndPointsText.text = player.HasFinished ? $"{player.FinishTime:F3}s ({player.Points} points)" : $"{Mathf.RoundToInt(player.Progress)}% ({player.Points} points)";
+                }
+            }
+            else
+            {
+                if (slot.playerText != null)
+                {
+                    slot.playerText.text =
+                        $"{i + 1}{GetPlaceSuffix(i + 1)} Place: No Player";
+                }
+
+                if (slot.timeAndPointsText != null)
+                    slot.timeAndPointsText.text = string.Empty;
             }
 
             if (slot.background != null)
                 slot.background.color = GetPlaceColor(i);
         }
 
-        if (shouldShow && players.Count > _slots.Count)
-            Debug.LogWarning($"Scoreboard has {_slots.Count} slots but {players.Count} players are in the race.", this);
+        float desiredHeight = _panelChromeHeight + (_rowSpacing * visibleCount);
+        _slotContainer.SetSizeWithCurrentAnchors(
+            RectTransform.Axis.Vertical,
+            desiredHeight);
+    }
+
+    void StretchFrameToBackground()
+    {
+        if (_scoreboardFrame.parent != _slotContainer)
+            _scoreboardFrame.SetParent(_slotContainer, false);
+
+        _scoreboardFrame.anchorMin = Vector2.zero;
+        _scoreboardFrame.anchorMax = Vector2.one;
+        _scoreboardFrame.pivot = new Vector2(0.5f, 0.5f);
+        _scoreboardFrame.offsetMin = Vector2.zero;
+        _scoreboardFrame.offsetMax = Vector2.zero;
+        _scoreboardFrame.anchoredPosition = Vector2.zero;
+        _scoreboardFrame.localScale = Vector3.one;
+        _scoreboardFrame.localRotation = Quaternion.identity;
+        _scoreboardFrame.SetAsFirstSibling();
     }
 
     void FindSlots()
     {
-        if (_slotContainer == null)
-        {
-            Debug.LogError("ScoreboardUI needs a slot container.", this);
-            return;
-        }
-
         for (int i = 0; i < _slotContainer.childCount; i++)
         {
             if (_slotContainer.GetChild(i) is not RectTransform slotTransform)
@@ -106,7 +174,7 @@ public class ScoreboardUI : MonoBehaviour
             foreach (TMP_Text text in texts)
             {
                 string name = text.name.ToLowerInvariant();
-                if (name.Contains("time") || name.Contains("score"))
+                if (name.Contains("time") || name.Contains("score") || name.Contains("progress"))
                     timeAndPointsText = text;
                 else if (name.Contains("player") || name.Contains("name"))
                     playerText = text;
@@ -116,9 +184,56 @@ public class ScoreboardUI : MonoBehaviour
                     timeAndPointsText = text;
             }
 
-            if (playerText == null || timeAndPointsText == null)
+            if (playerText == null)
+                continue;
+
+            _slots.Add(new ScoreboardSlot
             {
-                Debug.LogWarning($"{slotTransform.name} needs separate player/name and time/score TextMeshPro children.", slotTransform);
+                slot = slotTransform,
+                playerText = playerText,
+                timeAndPointsText = timeAndPointsText,
+                background = slotTransform.GetComponent<Image>()
+            });
+
+            slotTransform.gameObject.SetActive(false);
+        }
+
+        if (_slots.Count == 0)
+            Debug.LogError("ScoreboardUI could not find any slot rows under Background.", this);
+    }
+
+    void EnsureSlotCount(int count)
+    {
+        if (_slots.Count == 0)
+            return;
+
+        RectTransform template = _slots[0].slot;
+
+        while (_slots.Count < count)
+        {
+            RectTransform slotTransform = Instantiate(template, _slotContainer, false);
+            slotTransform.name = $"Scoreboard Slot {_slots.Count + 1}";
+
+            TMP_Text playerText = null;
+            TMP_Text timeAndPointsText = null;
+            foreach (TMP_Text text in slotTransform.GetComponentsInChildren<TMP_Text>(true))
+            {
+                string name = text.name.ToLowerInvariant();
+                if (name.Contains("time") || name.Contains("score") || name.Contains("progress"))
+                    timeAndPointsText = text;
+                else if (name.Contains("player") || name.Contains("name"))
+                    playerText = text;
+                else if (playerText == null)
+                    playerText = text;
+                else if (timeAndPointsText == null)
+                    timeAndPointsText = text;
+            }
+
+            if (playerText == null)
+            {
+                Debug.LogError("The scoreboard slot template needs a player name TextMeshPro child.", slotTransform);
+                Destroy(slotTransform.gameObject);
+                return;
             }
 
             _slots.Add(new ScoreboardSlot
@@ -131,6 +246,12 @@ public class ScoreboardUI : MonoBehaviour
 
             slotTransform.gameObject.SetActive(false);
         }
+    }
+
+    Vector2 GetSlotPosition(int index)
+    {
+        Vector2 firstRowPosition = _slots[0].slot.anchoredPosition;
+        return firstRowPosition + Vector2.down * (_rowSpacing * index);
     }
 
     void LoadPlaceColors()
