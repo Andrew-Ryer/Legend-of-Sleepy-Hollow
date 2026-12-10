@@ -805,7 +805,7 @@ MonoBehaviour:
   _splinePath: {fileID: 8520883645574369402}
   _roadMesh: {fileID: 2679764233665058879}
   objectsToInstantiate:
-  - {fileID: 2692168511914698455, guid: 2675b7b10629a3e48855534eeff73336, type: 3}
+  - {fileID: 7958173705355286022, guid: f4bc36e04befdc54fb6b1e55d2252adf, type: 3}
   - {fileID: 3744016592850895465, guid: 110721151177dc540a362c02125aee17, type: 3}
   - {fileID: 7503516857353112307, guid: df3760b58427a5d40a1390588f5dbe69, type: 3}
   - {fileID: 7503516857353112307, guid: df3760b58427a5d40a1390588f5dbe69, type: 3}

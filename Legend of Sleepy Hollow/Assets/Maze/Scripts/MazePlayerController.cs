@@ -150,7 +150,10 @@ public class MazePlayerController : NetworkBehaviour
         if (_sessionStateMachine == null)
             _sessionStateMachine = FindFirstObjectByType<SessionStateMachine>();
 
-        if (_sessionStateMachine == null || _sessionStateMachine.CurrentPhase != SessionPhase.Playing)
+        if (
+            _sessionStateMachine == null
+            || _sessionStateMachine.CurrentPhase != SessionPhase.Playing
+        )
             return;
 
         if (_startingCorner < 0)

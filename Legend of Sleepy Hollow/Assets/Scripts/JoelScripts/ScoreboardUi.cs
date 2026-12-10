@@ -61,6 +61,7 @@ public abstract class ScoreboardUi : MonoBehaviour
             bool mortal = entry.Team == GameTeam.Mortal;
             ScoreboardRow row = Instantiate(_rowPrefab, (mortal ? _mortalColumn : _ghostColumn).transform);
             row.SetContent(entry.Username, entry.Points);
+            if (PlayerRoster.InOverworld && entry.UnderdogBonus) row.ShowUnderdogBadge();
             row.SetPlayerColor(roster, entry.Team, entry.ColorIndex);
             _rows.Add(row);
 
