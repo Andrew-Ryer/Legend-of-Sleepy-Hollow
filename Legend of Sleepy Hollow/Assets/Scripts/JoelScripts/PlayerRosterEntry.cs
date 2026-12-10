@@ -13,6 +13,9 @@ public struct PlayerRosterEntry : INetworkSerializable
     public int MortalPoints;
     public int GhostPoints;
     public string Username;
+    public bool WasClaimed;
+    public int RoundStartPoints;
+    public bool UnderdogBonus;
 
     internal void AddPoints(int points)
     {
@@ -31,5 +34,8 @@ public struct PlayerRosterEntry : INetworkSerializable
         serializer.SerializeValue(ref MortalPoints);
         serializer.SerializeValue(ref GhostPoints);
         serializer.SerializeValue(ref Username);
+        serializer.SerializeValue(ref WasClaimed);
+        serializer.SerializeValue(ref RoundStartPoints);
+        serializer.SerializeValue(ref UnderdogBonus);
     }
 }

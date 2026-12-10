@@ -39,7 +39,8 @@ public class OverworldScoreboard : ScoreboardUi
 
     void Update()
     {
-        SetExpanded(Keyboard.current != null && Keyboard.current.tabKey.isPressed);
+        SetExpanded(PlayerRoster.Local is not { IsMatchComplete: true } &&
+            Keyboard.current != null && Keyboard.current.tabKey.isPressed);
     }
 
     void SetExpanded(bool open)

@@ -30,5 +30,5 @@ EditorBuildSettings:
     path: Assets/Scenes/SkyboundPlaytest.unity
     guid: dced66e3f4ebd92498ca2e65fabd0e9f
   m_configObjects:
-    com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+    com.unity.input.settings.actions: {fileID: -944628639613478452, guid: c4dadf30df352384f910ab32eac7bae9, type: 3}
   m_UseUCBPForAssetBundles: 0

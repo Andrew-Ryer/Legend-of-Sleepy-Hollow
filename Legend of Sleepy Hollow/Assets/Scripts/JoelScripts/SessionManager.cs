@@ -128,7 +128,7 @@ public class SessionManager : MonoBehaviour
         response.Pending = false;
         if (!approved)
         {
-            response.Reason = "No player color is available.";
+            response.Reason = roster != null ? roster.SeatRejectionReason() : "No player color is available.";
             return;
         }
 
