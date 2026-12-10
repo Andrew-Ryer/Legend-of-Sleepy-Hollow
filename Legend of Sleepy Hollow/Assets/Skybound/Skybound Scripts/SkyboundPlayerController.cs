@@ -30,6 +30,10 @@ public class SkyboundPlayerController : NetworkBehaviour
     [Header("Player Characters")]
     [SerializeField] private GameObject mortalPrefab;
     [SerializeField] private GameObject ghostPrefab;
+ 
+
+    private bool isWalking;
+    private bool isJumping;
 
     private void Awake()
     {
@@ -273,6 +277,11 @@ public class SkyboundPlayerController : NetworkBehaviour
         _bounceVelocity = Vector3.Lerp(_bounceVelocity, Vector3.zero, _bounceDamping * Time.fixedDeltaTime);
         _lungeVelocity = Vector3.Lerp(_lungeVelocity, Vector3.zero, _lungeDamping * Time.fixedDeltaTime);
         Vector3 finalMotion = motion + _bounceVelocity + _lungeVelocity;
+        Vector3 horizontalMotion = new Vector3(motion.x, 0f, motion.z);
+
+        isWalking = horizontalMotion.sqrMagnitude > 0.001f;
+        isJumping = !_characterController.isGrounded;
+        
 
         _characterController.Move(finalMotion * Time.fixedDeltaTime);
     }
@@ -282,5 +291,16 @@ public class SkyboundPlayerController : NetworkBehaviour
         Vector3 dir = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.up;
         _verticalSpeed = dir.y * force * verticalMultiplier;
         _bounceVelocity = new Vector3(dir.x, 0f, dir.z) * (force * horizontalMultiplier);
+    }
+    //animation stuff
+    public bool IsWalking()
+    {
+        
+        return isWalking;
+    }
+    public bool IsJumping() { 
+        
+        return isJumping;
+    
     }
 }
