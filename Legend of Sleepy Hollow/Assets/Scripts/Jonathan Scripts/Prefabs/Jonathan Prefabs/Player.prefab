@@ -102,7 +102,9 @@ GameObject:
   - component: {fileID: 9148905592800656025}
   - component: {fileID: 3817496660049668690}
   - component: {fileID: 4916661347317687326}
+  - component: {fileID: 991294357391893780}
   - component: {fileID: 7423137250212703317}
+  - component: {fileID: 8949693405049458721}
   m_Layer: 6
   m_Name: FreeLook Camera
   m_TagString: Untagged
@@ -118,8 +120,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 345438479166819506}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.09142813, y: 0.6246229, z: -0.07397229, w: 0.7720203}
-  m_LocalPosition: {x: -5.8235264, y: 0.83460987, z: -2.6504672}
+  m_LocalRotation: {x: 0.0141471885, y: -0.7062882, z: 0.014120118, w: 0.70764226}
+  m_LocalPosition: {x: 0.07423544, y: 0.1, z: -1.9299982}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -202,7 +204,7 @@ MonoBehaviour:
     SplineCurvature: 0.5
   RecenteringTarget: 2
   HorizontalAxis:
-    Value: 77.95096
+    Value: -89.89026
     Center: 0
     Range: {x: -180, y: 180}
     Wrap: 1
@@ -212,7 +214,7 @@ MonoBehaviour:
       Time: 2
     Restrictions: 0
   VerticalAxis:
-    Value: 2.6235783
+    Value: -10
     Center: 17.5
     Range: {x: -10, y: 45}
     Wrap: 0
@@ -224,7 +226,7 @@ MonoBehaviour:
   RadialAxis:
     Value: 1
     Center: 1
-    Range: {x: 1, y: 1}
+    Range: {x: 0.5, y: 2}
     Wrap: 0
     Recentering:
       Enabled: 0
@@ -260,6 +262,21 @@ MonoBehaviour:
     Time: 0
     Smoothing: 0
     IgnoreY: 0
+--- !u!114 &991294357391893780
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 345438479166819506}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4700f9f03ad19f94baf0367cb7a9c988, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineFollowZoom
+  Width: 4
+  Damping: 0
+  FovRange: {x: 1, y: 58}
 --- !u!114 &7423137250212703317
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -304,7 +321,7 @@ MonoBehaviour:
       Enabled: 1
       Input:
         InputAction: {fileID: 0}
-        Gain: 1
+        Gain: 0.1
         CancelDeltaTime: 0
       InputValue: 0
       Driver:
@@ -312,6 +329,22 @@ MonoBehaviour:
         DecelTime: 0
   PlayerIndex: -1
   AutoEnableInputs: 1
+--- !u!114 &8949693405049458721
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 345438479166819506}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1ded7b69bdea7d84fb882274864bf71f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Zoomcam
+  cinemachineCamera: {fileID: 9148905592800656025}
+  zoomSpeed: 5
+  minFOV: 30
+  maxFOV: 70
 --- !u!1 &804003745656405617
 GameObject:
   m_ObjectHideFlags: 0
