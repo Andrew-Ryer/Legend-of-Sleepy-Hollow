@@ -47,7 +47,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2857316817
+  GlobalObjectIdHash: 2567488379
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -659,7 +659,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 5855524681650037389, guid: 678b6039dae4e1b488e6f56b66611917, type: 3}
+    - {fileID: 533457632380615380, guid: 678b6039dae4e1b488e6f56b66611917, type: 3}
+    - {fileID: 2669252527562337875, guid: 678b6039dae4e1b488e6f56b66611917, type: 3}
+    - {fileID: 5748660385635144893, guid: 678b6039dae4e1b488e6f56b66611917, type: 3}
+    - {fileID: 304722192296714990, guid: 678b6039dae4e1b488e6f56b66611917, type: 3}
+    - {fileID: 4706881485163421868, guid: 678b6039dae4e1b488e6f56b66611917, type: 3}
+    - {fileID: 5461021784666604362, guid: 678b6039dae4e1b488e6f56b66611917, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
@@ -688,7 +695,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2200769526534840594, guid: 651ecdf813bda844981ea56436595606, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.8
+      value: -1
       objectReference: {fileID: 0}
     - target: {fileID: 2200769526534840594, guid: 651ecdf813bda844981ea56436595606, type: 3}
       propertyPath: m_LocalPosition.z
