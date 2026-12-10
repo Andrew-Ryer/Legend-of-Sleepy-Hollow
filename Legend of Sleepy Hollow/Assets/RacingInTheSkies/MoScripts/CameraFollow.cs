@@ -4,7 +4,8 @@ using UnityEngine;
 public class CameraFollow : NetworkBehaviour
 {
     [SerializeField] private Vector3 cameraOffset = new Vector3(-5f, 1f, 0f);
-
+    Vector3 horizontalDirection;
+    
     private Camera cameraToFollow;
     private Vector3 startingCameraPosition;
     private Quaternion startingCameraRotation;
@@ -48,34 +49,36 @@ public class CameraFollow : NetworkBehaviour
 
         Vector3 planePosition = transform.position;
         Vector3 cameraPosition = planePosition + cameraOffset;
-        Vector3 cameraRotation = cameraToFollow.transform.rotation.eulerAngles;
-
-        // Debug.Log("Camera Position: " + cameraPosition);
-        // Debug.Log("Plane Position: " + planePosition);
-        // Debug.Log("Camera Rotation: " + cameraRotation);
-        // Debug.Log("Plane Rotation: " + transform.rotation.eulerAngles);
         
         cameraToFollow.transform.position = cameraPosition;
-        cameraRotation.y = transform.eulerAngles.y;
         
-        // Debug.Log("Plane rotation in the y: " + transform.rotation.eulerAngles.y);
-        
-        Vector3 lookDirection = planePosition - cameraPosition;
+        Vector3 lookDirection = planePosition - cameraPosition; 
+        lookDirection.Normalize();
         Debug.Log("Look Direction: " + lookDirection);
+        horizontalDirection = lookDirection;
         
-        // this camera variable looks at the plane without changing the y
-        Vector3 newLookDirection = new Vector3(lookDirection.x, 0.0f, lookDirection.z);
+        // camera needs to focus on the plane
+        // it should look where the nose points
+        // when the plane turns right from the planes nose perspective
+        // then the camera rotates in the positive y direction
+        // when the plane turns left 
+        // then the camera rotates in the negative y direction
+        // we need the camera y rotational direction to be saved
+        // and not overrided so it needs to be copied
+        // the camera in the y position is currently fine 
         
-        // this camera variable rotates the camera in the y direction when the plane turns
-        // the x and z rotation need to not change
-        Vector3 newCameraRotation = new Vector3(0.0f, cameraRotation.y, 0.0f);
+        // this camera faces the same horizontal direction 
+        // as the plane's nose
+        Vector3 planeNoseDirection = transform.right;
         
-        Vector3 newCameraLookDirection = Quaternion.Euler(newCameraRotation) * Vector3.right;
+        Vector3 planesHorizontalNoseDirection = new Vector3(planeNoseDirection.x, 0, planeNoseDirection.z);
+        // Debug.Log("Plane's horizontal nose direction: " + planesHorizontalNoseDirection);
         
-        // preserve the lookDirection of the y
-        Vector3 lookDirectionYCopy = new Vector3(0.0f, newCameraRotation.y, 0.0f);
+        // The final look direction of the camera 
+        Vector3 finalLookDirection = new Vector3(planesHorizontalNoseDirection.x, lookDirection.y, planesHorizontalNoseDirection.z);
+        Debug.Log("Final look direction: " + finalLookDirection);
         
-        Vector3 finalLookDirection = newLookDirection + newCameraLookDirection;
+        horizontalDirection = Vector3.Slerp(horizontalDirection, finalLookDirection, Time.deltaTime);
         
         if (lookDirection.sqrMagnitude > 0f)
         { 
