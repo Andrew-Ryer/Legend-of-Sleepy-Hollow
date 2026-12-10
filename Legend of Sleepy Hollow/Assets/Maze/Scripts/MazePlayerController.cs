@@ -178,6 +178,43 @@ public class MazePlayerController : NetworkBehaviour
         _reachedCornersMask |= 1 << cornerIndex;
     }
 
+    public void HandleLocalCornerReached(int cornerIndex)
+    {
+        if (!IsOwner || cornerIndex < 0 || cornerIndex >= 4)
+            return;
+
+        if (_startingCorner < 0)
+        {
+            SpawnManager spawnManager = FindFirstObjectByType<SpawnManager>();
+            if (spawnManager == null)
+                return;
+
+            _startingCorner = spawnManager.GetSpawnIndex(_spawnPosition.Value);
+        }
+
+        if (_sessionStateMachine == null)
+            _sessionStateMachine = FindFirstObjectByType<SessionStateMachine>();
+
+        if (
+            _sessionStateMachine == null
+            || _sessionStateMachine.CurrentPhase != SessionPhase.Playing
+        )
+            return;
+
+        bool isStartingCorner = cornerIndex == _startingCorner;
+        if (!isStartingCorner || IsRequiredCornerMaskComplete())
+        {
+            if (CornerVisual.MarkReached(cornerIndex))
+                SoundManager.PlayCornerReached();
+        }
+
+        _touchedCornersMask |= 1 << cornerIndex;
+        if (!isStartingCorner)
+            _reachedCornersMask |= 1 << cornerIndex;
+
+        ReportCornerServerRpc(cornerIndex);
+    }
+
     bool IsRequiredCornerMaskComplete()
     {
         for (int cornerIndex = 0; cornerIndex < 4; cornerIndex++)

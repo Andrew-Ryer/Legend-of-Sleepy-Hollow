@@ -21,6 +21,7 @@ public class LocalWallDiscovery : MonoBehaviour
     const byte SnapshotRequest = 0;
     const byte ContactRequest = 1;
     const byte WallReveal = 2;
+    const byte WallRevealSnapshot = 3;
     static readonly Dictionary<ulong, LocalWallDiscovery> Walls = new Dictionary<ulong, LocalWallDiscovery>();
     static readonly HashSet<ulong> Revealed = new HashSet<ulong>();
     static readonly List<PendingContact> PendingContacts = new List<PendingContact>();
@@ -192,7 +193,7 @@ public class LocalWallDiscovery : MonoBehaviour
             if (kind == SnapshotRequest && remaining == 0)
             {
                 foreach (ulong wallId in Revealed)
-                    SendWall(WallReveal, wallId, sender);
+                    SendWall(WallRevealSnapshot, wallId, sender);
             }
             else if (kind == ContactRequest && remaining == sizeof(ulong) && reader.TryBeginRead(sizeof(ulong)))
             {
@@ -201,12 +202,20 @@ public class LocalWallDiscovery : MonoBehaviour
                     RequestContact(sender, wall);
             }
         }
-        else if (sender == NetworkManager.ServerClientId && kind == WallReveal &&
-                 remaining == sizeof(ulong) && reader.TryBeginRead(sizeof(ulong)))
+        else if (
+            sender == NetworkManager.ServerClientId
+            && (kind == WallReveal || kind == WallRevealSnapshot)
+            && remaining == sizeof(ulong)
+            && reader.TryBeginRead(sizeof(ulong))
+        )
         {
             reader.ReadValueSafe(out ulong wallId);
-            if (Walls.ContainsKey(wallId))
-                Revealed.Add(wallId);
+            if (
+                Walls.ContainsKey(wallId)
+                && Revealed.Add(wallId)
+                && kind == WallReveal
+            )
+                SoundManager.PlayWallReveal();
         }
     }
 
@@ -252,6 +261,7 @@ public class LocalWallDiscovery : MonoBehaviour
             return false;
 
         Revealed.Add(wall._wallId);
+        SoundManager.PlayWallReveal();
         _writer.Truncate(0);
         _writer.WriteValueSafe(WallReveal);
         _writer.WriteValueSafe(wall._wallId);

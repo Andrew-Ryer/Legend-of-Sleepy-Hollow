@@ -47,6 +47,8 @@ public class SessionStateMachine : NetworkBehaviour
         NetworkVariableWritePermission.Server
     );
 
+    readonly NetworkList<ulong> _readyClientIds = new();
+
     string _lastBlockedReason = "Waiting for ready players.";
     Coroutine _returnToOverworldCoroutine;
     public ulong WinnerClientId => _winnerClientId.Value;
@@ -66,6 +68,7 @@ public class SessionStateMachine : NetworkBehaviour
         _phase.Value = SessionPhase.Lobby;
         _countdownRemaining.Value = 0f;
         _winnerClientId.Value = ulong.MaxValue;
+        _readyClientIds.Clear();
         _lastBlockedReason = "Waiting for ready players.";
         NetworkManager.OnConnectionEvent += HandleConnectionEvent;
     }
@@ -91,7 +94,7 @@ public class SessionStateMachine : NetworkBehaviour
 
         if (_phase.Value == SessionPhase.Lobby && CanStart)
         {
-            TryStartCountdown("host and client connected");
+            TryStartCountdown("all required players are ready");
             return;
         }
 
@@ -116,15 +119,21 @@ public class SessionStateMachine : NetworkBehaviour
         }
     }
 
-    public void RequestStart()
+    public void RequestReady()
     {
-        if (IsServer)
+        if (!IsSpawned || _phase.Value != SessionPhase.Lobby)
         {
-            TryStartCountdown("local server control");
+            Reject("ready request ignored because the session is not spawned or is not in the lobby");
             return;
         }
 
-        RequestStartRpc();
+        if (IsServer)
+        {
+            SetPlayerReady(NetworkManager.LocalClientId);
+            return;
+        }
+
+        RequestReadyRpc();
     }
 
     public void RequestGameOver(ulong winnerClientId)
@@ -150,9 +159,30 @@ public class SessionStateMachine : NetworkBehaviour
     }
 
     [Rpc(SendTo.Server)]
-    void RequestStartRpc(RpcParams rpcParams = default)
+    void RequestReadyRpc(RpcParams rpcParams = default)
     {
-        TryStartCountdown($"client request from {rpcParams.Receive.SenderClientId}");
+        SetPlayerReady(rpcParams.Receive.SenderClientId);
+    }
+
+    void SetPlayerReady(ulong clientId)
+    {
+        if (_phase.Value != SessionPhase.Lobby || NetworkManager == null)
+            return;
+
+        if (
+            !NetworkManager.ConnectedClients.TryGetValue(clientId, out NetworkClient client)
+            || client.PlayerObject == null
+            || !client.PlayerObject.IsSpawned
+        )
+        {
+            Reject($"ready request rejected from client {clientId}; player is not connected");
+            return;
+        }
+
+        if (_readyClientIds.Contains(clientId))
+            return;
+
+        _readyClientIds.Add(clientId);
     }
 
     [Rpc(SendTo.Server)]
@@ -243,6 +273,7 @@ public class SessionStateMachine : NetworkBehaviour
         }
 
         _winnerClientId.Value = ulong.MaxValue;
+        _readyClientIds.Clear();
         ChangePhase(SessionPhase.Lobby, reason);
     }
 
@@ -252,7 +283,15 @@ public class SessionStateMachine : NetworkBehaviour
             return;
 
         if (eventData.EventType == ConnectionEvent.ClientDisconnected)
+        {
+            for (int i = _readyClientIds.Count - 1; i >= 0; i--)
+            {
+                if (_readyClientIds[i] == eventData.ClientId)
+                    _readyClientIds.RemoveAt(i);
+            }
+
             RecheckSessionCanContinue("client disconnected");
+        }
     }
 
     void RecheckSessionCanContinue(string reason)
@@ -323,21 +362,24 @@ public class SessionStateMachine : NetworkBehaviour
     void HandlePhaseChanged(SessionPhase previousPhase, SessionPhase currentPhase)
     {
         Debug.Log($"[SessionState] Observed phase change {previousPhase} -> {currentPhase}");
+        if (currentPhase == SessionPhase.GameOver)
+        {
+            SoundManager.Instance?.StopBackgroundMusic();
+            SoundManager.PlayWinner();
+        }
     }
 
     int CountReadyPlayers()
     {
+        PlayerRoster roster = PlayerRoster.Local;
+        if (roster == null)
+            return 0;
+
         int count = 0;
-        foreach (
-            var player in FindObjectsByType<NetworkObject>(
-                FindObjectsInactive.Exclude,
-                FindObjectsSortMode.None
-            )
-        )
+        foreach (ulong clientId in _readyClientIds)
         {
-            if (!player.IsPlayerObject || !player.IsSpawned)
-                continue;
-            count++;
+            if (roster.FindByClientId(clientId).HasValue)
+                count++;
         }
 
         return count;

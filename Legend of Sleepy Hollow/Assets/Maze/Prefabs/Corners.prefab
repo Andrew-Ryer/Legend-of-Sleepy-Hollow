@@ -47,6 +47,7 @@ GameObject:
   - component: {fileID: 5045960156265828550}
   - component: {fileID: 4985627181993089099}
   - component: {fileID: 4439692752943545244}
+  - component: {fileID: 90000007002}
   m_Layer: 0
   m_Name: Bottom Right Corner
   m_TagString: Untagged
@@ -148,6 +149,20 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 10209, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &90000007002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3046581392748713396}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea64f1040c8942d891748345ed59387a, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::CornerVisual
+  _cornerIndex: 3
+  _reachedMaterial: {fileID: 2100000, guid: ae1c431ae82f0b44ba39dbc4d07dd112, type: 2}
 --- !u!1 &3872441962578391705
 GameObject:
   m_ObjectHideFlags: 0
@@ -160,6 +175,7 @@ GameObject:
   - component: {fileID: 5800593748637736996}
   - component: {fileID: 6829129651582761110}
   - component: {fileID: 8157812994680223728}
+  - component: {fileID: 90000007003}
   m_Layer: 0
   m_Name: Bottom Left Corner
   m_TagString: Untagged
@@ -261,6 +277,20 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 10209, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &90000007003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3872441962578391705}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea64f1040c8942d891748345ed59387a, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::CornerVisual
+  _cornerIndex: 2
+  _reachedMaterial: {fileID: 2100000, guid: ae1c431ae82f0b44ba39dbc4d07dd112, type: 2}
 --- !u!1 &5064892158863554199
 GameObject:
   m_ObjectHideFlags: 0
@@ -273,6 +303,7 @@ GameObject:
   - component: {fileID: 7687203654407348402}
   - component: {fileID: 7865125223197395794}
   - component: {fileID: 4279836258251731656}
+  - component: {fileID: 90000007004}
   m_Layer: 0
   m_Name: Top Left Corner
   m_TagString: Untagged
@@ -374,6 +405,20 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 10209, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &90000007004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5064892158863554199}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea64f1040c8942d891748345ed59387a, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::CornerVisual
+  _cornerIndex: 0
+  _reachedMaterial: {fileID: 2100000, guid: ae1c431ae82f0b44ba39dbc4d07dd112, type: 2}
 --- !u!1 &7267762534892666774
 GameObject:
   m_ObjectHideFlags: 0
@@ -386,6 +431,7 @@ GameObject:
   - component: {fileID: 3985307998719227442}
   - component: {fileID: 927264811871122472}
   - component: {fileID: 4468865622522869583}
+  - component: {fileID: 90000007005}
   m_Layer: 0
   m_Name: Top Right Corner
   m_TagString: Untagged
@@ -487,3 +533,17 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 10209, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &90000007005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7267762534892666774}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea64f1040c8942d891748345ed59387a, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::CornerVisual
+  _cornerIndex: 1
+  _reachedMaterial: {fileID: 2100000, guid: ae1c431ae82f0b44ba39dbc4d07dd112, type: 2}

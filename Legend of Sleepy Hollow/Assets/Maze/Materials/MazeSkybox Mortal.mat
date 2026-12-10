@@ -7,7 +7,7 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: MazeSkybox
+  m_Name: MazeSkybox Mortal
   m_Shader: {fileID: 4800000, guid: d99a8576523bedd49b16a74a6b1ac6a2, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
@@ -112,10 +112,10 @@ Material:
     - _Smoothness: 0.5
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
-    - _SpinAmount: 1
+    - _SpinAmount: 0
     - _SpinEase: 0.25
     - _SpinRotation: 1
-    - _SpinSpeed: 7
+    - _SpinSpeed: 3
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
     - _Surface: 0
@@ -125,9 +125,9 @@ Material:
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
-    - _Colour1: {r: 0.30129465, g: 0.22368567, b: 0.81761, a: 1}
-    - _Colour2: {r: 0.85576344, g: 0, b: 1, a: 1}
-    - _Colour3: {r: 0, g: 0, b: 0, a: 1}
+    - _Colour1: {r: 0.8509804, g: 0.41960785, b: 0.2627451, a: 1}
+    - _Colour2: {r: 0.9490196, g: 0.84313726, b: 0.7137255, a: 1}
+    - _Colour3: {r: 0.2578616, g: 0.16909719, b: 0.034868028, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _Offset: {r: 0, g: 0, b: 0, a: 0}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
