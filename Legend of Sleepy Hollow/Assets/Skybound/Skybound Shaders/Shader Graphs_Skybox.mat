@@ -50,7 +50,7 @@ Material:
     - _UIMaskSoftnessX: 1
     - _UIMaskSoftnessY: 1
     m_Colors:
-    - _Bottom_Color: {r: 0.14217687, g: 0.41788465, b: 0.42452827, a: 1}
+    - _Bottom_Color: {r: 0.5977661, g: 0.94833577, b: 0.9528302, a: 1}
     - _ClipRect: {r: 0, g: 0, b: 0, a: 0}
     - _Top_Color: {r: 0.52198297, g: 0.5534315, b: 0.9622641, a: 1}
   m_BuildTextureStacks: []
