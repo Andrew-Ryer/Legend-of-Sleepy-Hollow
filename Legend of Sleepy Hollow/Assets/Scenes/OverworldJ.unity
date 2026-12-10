@@ -11832,6 +11832,12 @@ MonoBehaviour:
   - {fileID: 62326968}
   _realmTitle: {fileID: 822585822}
   _previewTeam: 0
+  _controlCanvases:
+  - {fileID: 1606651511}
+  - {fileID: 1003334355}
+  _clickClip: {fileID: 8300000, guid: 924b3f97f0177164a8401eee4d3a1348, type: 3}
+  _countdownClip: {fileID: 8300000, guid: ba02a509a0c25e74e81aa2d15966a0cf, type: 3}
+  _goClip: {fileID: 8300000, guid: a9c0167495c64c54683751ad7236ed1c, type: 3}
 --- !u!1001 &440715442
 PrefabInstance:
   m_ObjectHideFlags: 0

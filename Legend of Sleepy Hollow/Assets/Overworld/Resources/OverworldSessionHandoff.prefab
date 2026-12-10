@@ -54,7 +54,7 @@ MonoBehaviour:
     driver: 1
     hostButtonPath: 
     clientButtonPath: 
-    playerPrefab: {fileID: 0}
+    playerPrefab: {fileID: 2762285703276391981, guid: d8c36e96b2a9286ed9c7430fdf206c22, type: 3}
   - scene: Kitchen Fighters
     driver: 3
     hostButtonPath: 

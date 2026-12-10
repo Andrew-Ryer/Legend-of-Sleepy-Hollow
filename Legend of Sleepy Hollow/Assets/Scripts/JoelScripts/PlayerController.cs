@@ -33,6 +33,7 @@ public class PlayerController : NetworkBehaviour
             _verticalSpeed = -2f;
             return;
         }
+        if (PlayerRoster.Local?.IsMatchComplete == true) return;
 
         GameObject selection = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
         TMPro.TMP_InputField field = selection != null ? selection.GetComponentInParent<TMPro.TMP_InputField>() : null;
