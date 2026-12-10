@@ -15,20 +15,19 @@ public class SessionStateMachine : NetworkBehaviour
     [SerializeField, Min(1)]
     float GameOverDurationSeconds = 5f;
 
-    [SerializeField, Min(1)]
-    int requiredReadyPlayers = 2;
-
     [SerializeField, Min(0.25f)]
     float countdownSeconds = 3f;
 
     public SessionPhase CurrentPhase => _phase.Value;
-    public int RequiredReadyPlayers => requiredReadyPlayers;
+    public int RequiredReadyPlayers => PlayerRoster.Local?.ClaimedPlayerCount() ?? 0;
     public float CountdownRemaining => _countdownRemaining.Value;
     public int ReadyPlayerCount => CountReadyPlayers();
     public bool CanStart =>
         _phase.Value == SessionPhase.Lobby
         && HasHostAndClient
-        && CountReadyPlayers() >= requiredReadyPlayers;
+        && PlayerRoster.Local != null
+        && RequiredReadyPlayers > 0
+        && CountReadyPlayers() >= RequiredReadyPlayers;
 
     readonly NetworkVariable<SessionPhase> _phase = new(
         SessionPhase.Lobby,
@@ -98,7 +97,11 @@ public class SessionStateMachine : NetworkBehaviour
 
         if (_phase.Value == SessionPhase.Countdown)
         {
-            if (CountReadyPlayers() < requiredReadyPlayers)
+            if (
+                PlayerRoster.Local == null
+                || RequiredReadyPlayers <= 0
+                || CountReadyPlayers() < RequiredReadyPlayers
+            )
             {
                 ChangePhase(
                     SessionPhase.Lobby,
@@ -182,11 +185,24 @@ public class SessionStateMachine : NetworkBehaviour
 
         if (!HasHostAndClient)
         {
-            Reject($"start rejected from {reason}; waiting for a host and client");
+            Reject($"start rejected from {reason}; waiting for the host connection");
+            return;
+        }
+
+        if (PlayerRoster.Local == null)
+        {
+            Reject($"start rejected from {reason}; waiting for the player roster");
             return;
         }
 
         int readyPlayers = CountReadyPlayers();
+        int requiredReadyPlayers = RequiredReadyPlayers;
+        if (requiredReadyPlayers <= 0)
+        {
+            Reject($"start rejected from {reason}; no players are claimed in the roster");
+            return;
+        }
+
         if (readyPlayers < requiredReadyPlayers)
         {
             Reject(
@@ -203,7 +219,7 @@ public class SessionStateMachine : NetworkBehaviour
     bool HasHostAndClient =>
         NetworkManager != null
         && NetworkManager.IsHost
-        && NetworkManager.ConnectedClientsIds.Count >= 2;
+        && NetworkManager.ConnectedClientsIds.Count >= 1;
 
     void TryEndGame(ulong winnerClientId, string reason)
     {
@@ -241,15 +257,21 @@ public class SessionStateMachine : NetworkBehaviour
 
     void RecheckSessionCanContinue(string reason)
     {
-        if (_phase.Value == SessionPhase.Lobby || _phase.Value == SessionPhase.GameOver)
+        if (
+            _phase.Value == SessionPhase.Lobby
+            || _phase.Value == SessionPhase.Playing
+            || _phase.Value == SessionPhase.GameOver
+        )
             return;
 
-        if (CountReadyPlayers() >= requiredReadyPlayers)
+        if (
+            PlayerRoster.Local != null
+            && RequiredReadyPlayers > 0
+            && CountReadyPlayers() >= RequiredReadyPlayers
+        )
             return;
 
-        SessionPhase fallback =
-            _phase.Value == SessionPhase.Playing ? SessionPhase.GameOver : SessionPhase.Lobby;
-        ChangePhase(fallback, reason);
+        ChangePhase(SessionPhase.Lobby, reason);
     }
 
     void ChangePhase(SessionPhase nextPhase, string reason)

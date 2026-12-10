@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -6,10 +5,6 @@ public class GameInput : MonoBehaviour
 {
     private const string PLAYER_PREFS_BINDINGS = "PlayerInputBindings";
     public static GameInput Instance { get; private set; }
-    public event EventHandler OnInteractAction;
-    public event EventHandler OnInteractAlternateAction;
-    public event EventHandler OnPauseAction;
-    public event EventHandler OnBindingRebind;
 
     public enum Binding
     {

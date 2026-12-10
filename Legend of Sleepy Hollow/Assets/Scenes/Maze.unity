@@ -1490,7 +1490,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SessionStateMachine
   ShowTopMostFoldoutHeaderGroup: 1
   GameOverDurationSeconds: 5
-  requiredReadyPlayers: 2
   countdownSeconds: 3
 --- !u!114 &437703823 stripped
 MonoBehaviour:
