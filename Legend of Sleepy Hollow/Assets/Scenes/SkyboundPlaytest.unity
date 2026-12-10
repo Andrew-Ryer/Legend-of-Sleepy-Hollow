@@ -4361,7 +4361,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 9009819800670493405, guid: 4b7750b5e9e80d34887ac153c156d69e, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -52.78345
+      value: -51.004997
       objectReference: {fileID: 0}
     - target: {fileID: 9009819800670493405, guid: 4b7750b5e9e80d34887ac153c156d69e, type: 3}
       propertyPath: m_LocalPosition.z
@@ -7155,8 +7155,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: -290.90002}
-  m_SizeDelta: {x: 550, y: 139.2244}
+  m_AnchoredPosition: {x: 0, y: -295}
+  m_SizeDelta: {x: 1127.1465, y: 139.2244}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &388222113
 MonoBehaviour:
@@ -7178,7 +7178,24 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 1.
+  m_text: '1.  Riyu      [Mortal]     100
+
+    2.
+
+    3.
+
+    4.
+
+    DNF:
+
+    5.
+    Yuri       [Ghost]       0
+
+    6.
+
+    7.
+
+    8.'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -7205,8 +7222,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 70
-  m_fontSizeBase: 70
+  m_fontSize: 50
+  m_fontSizeBase: 50
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -7222,7 +7239,7 @@ MonoBehaviour:
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_TextWrappingMode: 1
+  m_TextWrappingMode: 0
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
@@ -9020,7 +9037,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7259940614564442426, guid: d9ec8daba1579264b9048c1616cb5a48, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -50.558453
+      value: -48.78
       objectReference: {fileID: 0}
     - target: {fileID: 7259940614564442426, guid: d9ec8daba1579264b9048c1616cb5a48, type: 3}
       propertyPath: m_LocalPosition.z
