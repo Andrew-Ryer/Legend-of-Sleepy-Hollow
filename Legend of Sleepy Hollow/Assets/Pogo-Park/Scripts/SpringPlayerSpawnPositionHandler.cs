@@ -11,8 +11,10 @@ public class SpringPlayerSpawnPositionHandler : MonoBehaviour
     [SerializeField] Transform _spawnPoint;
     [SerializeField, Min(0f)] float _spacing = 2f;
 
+    const int SpawnPointCount = 4;
+
     readonly Dictionary<ulong, SpringPlayerPosition> _clientSlots = new();
-    readonly HashSet<SpringPlayerPosition> _occupiedSlots = new();
+    int _nextSlotIndex = 1;
     bool _isSubscribed;
 
     void Awake()
@@ -21,6 +23,7 @@ public class SpringPlayerSpawnPositionHandler : MonoBehaviour
             _networkManager = NetworkManager.Singleton;
 
         AssignSlot(NetworkManager.ServerClientId, SpringPlayerPosition.Player1);
+        _nextSlotIndex = 1;
     }
 
     void OnEnable()
@@ -63,10 +66,10 @@ public class SpringPlayerSpawnPositionHandler : MonoBehaviour
             {
                 slot = SpringPlayerPosition.Player1;
             }
-            else if (!TryGetNextSlot(out slot))
+            else
             {
-                position = default;
-                return false;
+                slot = (SpringPlayerPosition)_nextSlotIndex;
+                _nextSlotIndex = (_nextSlotIndex + 1) % SpawnPointCount;
             }
 
             AssignSlot(clientId, slot);
@@ -79,14 +82,15 @@ public class SpringPlayerSpawnPositionHandler : MonoBehaviour
 
     Vector3 GetCenteredSpawnPosition(SpringPlayerPosition slot)
     {
+        HashSet<SpringPlayerPosition> activeSlots = new(_clientSlots.Values);
         int rank = 0;
-        foreach (SpringPlayerPosition activeSlot in _clientSlots.Values)
+        foreach (SpringPlayerPosition activeSlot in activeSlots)
         {
             if ((int)activeSlot < (int)slot)
                 rank++;
         }
 
-        float centeredOffset = rank - (_clientSlots.Count - 1) * 0.5f;
+        float centeredOffset = rank - (activeSlots.Count - 1) * 0.5f;
         Vector3 origin = _spawnPoint != null ? _spawnPoint.position : Vector3.zero;
         return origin + Vector3.right * (centeredOffset * _spacing);
     }
@@ -121,26 +125,9 @@ public class SpringPlayerSpawnPositionHandler : MonoBehaviour
         }
     }
 
-    bool TryGetNextSlot(out SpringPlayerPosition slot)
-    {
-        for (int i = 1; i < 4; i++)
-        {
-            SpringPlayerPosition candidate = (SpringPlayerPosition)i;
-            if (_occupiedSlots.Contains(candidate))
-                continue;
-
-            slot = candidate;
-            return true;
-        }
-
-        slot = default;
-        return false;
-    }
-
     void AssignSlot(ulong clientId, SpringPlayerPosition slot)
     {
         _clientSlots[clientId] = slot;
-        _occupiedSlots.Add(slot);
     }
 
     void HandleClientDisconnected(ulong clientId)
@@ -148,17 +135,13 @@ public class SpringPlayerSpawnPositionHandler : MonoBehaviour
         if (clientId == NetworkManager.ServerClientId)
         {
             _clientSlots.Clear();
-            _occupiedSlots.Clear();
+            _nextSlotIndex = 1;
             AssignSlot(NetworkManager.ServerClientId, SpringPlayerPosition.Player1);
             return;
         }
 
-        if (_clientSlots.TryGetValue(clientId, out SpringPlayerPosition slot))
-        {
-            _clientSlots.Remove(clientId);
-            _occupiedSlots.Remove(slot);
+        if (_clientSlots.Remove(clientId))
             RecenterSpawnedPlayers();
-        }
     }
 
     // Added for the trigger that respawns you if fallen into

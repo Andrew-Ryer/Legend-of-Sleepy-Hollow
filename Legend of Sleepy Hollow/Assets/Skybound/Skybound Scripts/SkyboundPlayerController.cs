@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -18,6 +19,7 @@ public class SkyboundPlayerController : NetworkBehaviour
     float _verticalSpeed;
     float _jumpBufferTimer;
     bool _hasAirLunged;
+    bool _isRespawning;
     Vector3 _bounceVelocity;
     Vector3 _lungeVelocity;
     Transform _cameraTransform;
@@ -59,6 +61,9 @@ public class SkyboundPlayerController : NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
+        StopAllCoroutines();
+        _isRespawning = false;
+
         if (IsOwner && _moveAction != null)
         {
             _moveAction.action.Disable();
@@ -118,20 +123,32 @@ public class SkyboundPlayerController : NetworkBehaviour
             return;
         }
 
+        if (_isRespawning) return;
+
+        _isRespawning = true;
+        StartCoroutine(RespawnWhenMapReady());
+    }
+
+    private IEnumerator RespawnWhenMapReady()
+    {
+        // The player stays frozen (no gravity or input) until the map is ready
+        yield return new WaitUntil(() =>
+            SkyboundGamemanager.Instance != null &&
+            SkyboundGamemanager.Instance.IsMapReady);
+
         _verticalSpeed = 0f;
         _bounceVelocity = Vector3.zero;
         _lungeVelocity = Vector3.zero;
         _jumpBufferTimer = 0f;
         _hasAirLunged = false;
 
-        if (SkyboundGamemanager.Instance != null)
-        {
-            Vector3 randomSpawn = SkyboundGamemanager.Instance.GetRandomSpawnPosition();
+        Vector3 randomSpawn = SkyboundGamemanager.Instance.GetRandomSpawnPosition();
 
-            _characterController.enabled = false;
-            transform.position = randomSpawn;
-            _characterController.enabled = true;
-        }
+        _characterController.enabled = false;
+        transform.position = randomSpawn;
+        _characterController.enabled = true;
+
+        _isRespawning = false;
     }
 
     [Rpc(SendTo.Owner)]
@@ -142,7 +159,7 @@ public class SkyboundPlayerController : NetworkBehaviour
 
     void Update()
     {
-        if (!IsSpawned || !IsOwner) return;
+        if (!IsSpawned || !IsOwner || _isRespawning) return;
 
         if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
         {
@@ -196,7 +213,7 @@ public class SkyboundPlayerController : NetworkBehaviour
 
     void FixedUpdate()
     {
-        if (!IsSpawned || !IsOwner) return;
+        if (!IsSpawned || !IsOwner || _isRespawning) return;
 
         if (SkyboundGamemanager.Instance != null && !SkyboundGamemanager.Instance.IsGameStarted.Value)
         {

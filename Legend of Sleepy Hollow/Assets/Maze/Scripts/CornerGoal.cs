@@ -14,6 +14,6 @@ public class CornerGoal : MonoBehaviour
             player = other.GetComponentInParent<MazePlayerController>();
 
         if (player != null && player.IsOwner)
-            player.ReportCornerServerRpc(cornerIndex);
+            player.HandleLocalCornerReached(cornerIndex);
     }
 }

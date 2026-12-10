@@ -9,18 +9,6 @@ public class MazeSessionHud : MonoBehaviour
     MazeSessionManager _sessionManager;
 
     [SerializeField]
-    Button _hostButton;
-
-    [SerializeField]
-    Button _clientButton;
-
-    [SerializeField]
-    Button _disconnectButton;
-
-    [SerializeField]
-    TMP_Text _statusText;
-
-    [SerializeField]
     TMP_Text _winnerText;
 
     SessionStateMachine _sessionStateMachine;
@@ -45,18 +33,12 @@ public class MazeSessionHud : MonoBehaviour
     void OnEnable()
     {
         _sessionStateMachine = FindFirstObjectByType<SessionStateMachine>();
-        _hostButton.onClick.AddListener(HandleHostClicked);
-        _clientButton.onClick.AddListener(HandleClientClicked);
-        _disconnectButton.onClick.AddListener(HandleDisconnectClicked);
         MazeSessionManager.SessionChanged += HandleSessionChanged;
         ApplyState(_sessionManager.State);
     }
 
     void OnDisable()
     {
-        _hostButton.onClick.RemoveListener(HandleHostClicked);
-        _clientButton.onClick.RemoveListener(HandleClientClicked);
-        _disconnectButton.onClick.RemoveListener(HandleDisconnectClicked);
         MazeSessionManager.SessionChanged -= HandleSessionChanged;
     }
 
@@ -66,14 +48,13 @@ public class MazeSessionHud : MonoBehaviour
             _sessionStateMachine = FindFirstObjectByType<SessionStateMachine>();
 
         if (_sessionStateMachine == null)
+        {
+            SetWinnerTextVisible(false);
             return;
+        }
 
         bool isGameOver = _sessionStateMachine.CurrentPhase == SessionPhase.GameOver;
-        if (_winnerText != null)
-        {
-            _winnerText.gameObject.SetActive(isGameOver);
-            _winnerText.enabled = isGameOver;
-        }
+        SetWinnerTextVisible(isGameOver);
 
         if (!isGameOver || _winnerText == null)
             return;
@@ -82,11 +63,22 @@ public class MazeSessionHud : MonoBehaviour
         if (winnerClientId != ulong.MaxValue)
         {
             PlayerRosterEntry? winner = PlayerRoster.Local?.FindByClientId(winnerClientId);
-            string winnerName = winner.HasValue && !string.IsNullOrWhiteSpace(winner.Value.Username)
-                ? winner.Value.Username
-                : $"Player {winnerClientId + 1}";
+            string winnerName =
+                winner.HasValue && !string.IsNullOrWhiteSpace(winner.Value.Username)
+                    ? winner.Value.Username
+                    : $"Player {winnerClientId + 1}";
             _winnerText.text = $"{winnerName} Wins!";
         }
+    }
+
+    void SetWinnerTextVisible(bool isVisible)
+    {
+        if (_winnerText == null)
+            return;
+
+        if (_winnerText.gameObject.activeSelf != isVisible)
+            _winnerText.gameObject.SetActive(isVisible);
+        _winnerText.enabled = isVisible;
     }
 
     void HandleHostClicked() => Request(SessionAction.Host);
@@ -105,12 +97,6 @@ public class MazeSessionHud : MonoBehaviour
 
     void ApplyState(MazeSessionManager.SessionChangedArgs state)
     {
-        _statusText.text = state.status;
         bool idle = !state.connected && !state.connecting;
-        _hostButton.gameObject.SetActive(!state.connected);
-        _clientButton.gameObject.SetActive(!state.connected);
-        _hostButton.interactable = idle;
-        _clientButton.interactable = idle;
-        _disconnectButton.gameObject.SetActive(state.connected || state.connecting);
     }
 }

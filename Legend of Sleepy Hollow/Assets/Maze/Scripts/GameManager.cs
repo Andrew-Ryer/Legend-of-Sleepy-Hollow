@@ -19,8 +19,6 @@ public class GameManager : MonoBehaviour
 
     private State state;
     private float countdownToStartTimer = 3f;
-    private float gamePlayingTimer;
-    private float gamePlayingTimerMax = 60f;
 
     [SerializeField]
     private SessionStateMachine sessionStateMachine;
@@ -34,27 +32,10 @@ public class GameManager : MonoBehaviour
 
     private void Start()
     {
-        GameInput.Instance.OnPauseAction += GameInput_OnPauseAction;
-        GameInput.Instance.OnInteractAction += GameInput_OnInteractAction;
-
         if (sessionStateMachine == null)
         {
             sessionStateMachine = FindFirstObjectByType<SessionStateMachine>();
         }
-    }
-
-    private void GameInput_OnInteractAction(object sender, EventArgs e)
-    {
-        if (state == State.WaitingToStart)
-        {
-            state = State.CountdownToStart;
-            OnStateChanged?.Invoke(this, EventArgs.Empty);
-        }
-    }
-
-    private void GameInput_OnPauseAction(object sender, EventArgs e)
-    {
-        TogglePauseGame();
     }
 
     // Update is called once per frame
@@ -69,18 +50,10 @@ public class GameManager : MonoBehaviour
                 if (countdownToStartTimer < 0f)
                 {
                     state = State.GamePlaying;
-                    gamePlayingTimer = gamePlayingTimerMax;
                     OnStateChanged?.Invoke(this, EventArgs.Empty);
                 }
                 break;
             case State.GamePlaying:
-                gamePlayingTimer -= Time.deltaTime;
-                if (gamePlayingTimer < 0f)
-                {
-                    state = State.GameOver;
-                    OnStateChanged?.Invoke(this, EventArgs.Empty);
-                }
-                break;
             case State.GameOver:
                 break;
         }
@@ -104,11 +77,6 @@ public class GameManager : MonoBehaviour
     public bool IsGameOver()
     {
         return state == State.GameOver;
-    }
-
-    public float GetPlayingTimerNormalized()
-    {
-        return 1 - (gamePlayingTimer / gamePlayingTimerMax);
     }
 
     public void TogglePauseGame()
