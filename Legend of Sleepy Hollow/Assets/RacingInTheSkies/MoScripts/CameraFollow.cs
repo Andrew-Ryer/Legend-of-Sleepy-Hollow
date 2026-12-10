@@ -62,8 +62,8 @@ public class CameraFollow : NetworkBehaviour
         lookDirection.Normalize();
         // Debug.Log("Look Direction: " + lookDirection);
         
-        Debug.Log("Camera position: " + cameraPosition);
-        Debug.Log("Plane position: " + planePosition);
+        // Debug.Log("Camera position: " + cameraPosition);
+        // Debug.Log("Plane position: " + planePosition);
 
         if (!horizDirInitialized)
         {
