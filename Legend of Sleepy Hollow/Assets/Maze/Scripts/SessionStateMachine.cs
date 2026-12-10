@@ -10,13 +10,6 @@ public enum SessionPhase
     GameOver,
 }
 
-/*
- * TestSessionStateMachine is Demo 08's match phase. Clients may request
- * a change; only the server checks ready players, runs the countdown,
- * and writes the phase. Countdown can return to Lobby, and GameOver can
- * return to Lobby.
- */
-
 public class SessionStateMachine : NetworkBehaviour
 {
     [SerializeField, Min(1)]

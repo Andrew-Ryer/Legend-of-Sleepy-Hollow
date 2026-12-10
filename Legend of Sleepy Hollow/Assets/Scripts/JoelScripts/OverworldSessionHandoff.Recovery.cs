@@ -13,11 +13,11 @@ using UnityEngine.SceneManagement;
 public sealed partial class OverworldSessionHandoff
 {
     const byte CheckpointMessage = 5;
-    const byte CommitSnapshotMessage = 6;
-    const byte EndSessionMessage = 7;
+    const byte StageSnapshotMessage = 6;
     const int PollMilliseconds = 1250; // Lobby allows one Get per player per second.
-    const double OwnerLeaseSeconds = 12;
-    const double ElectionSeconds = 15;
+    // A single SDK HTTP timeout (10 seconds) must leave time for the next renewal.
+    const double OwnerLeaseSeconds = 24;
+    const double ElectionSeconds = OwnerLeaseSeconds + 2;
     const double RecoverySeconds = 70;
     const string LobbyEndpoint = "lobby.services.api.unity.com";
 
@@ -33,6 +33,8 @@ public sealed partial class OverworldSessionHandoff
     sealed class PartyCheckpoint
     {
         public int version;
+        public string owner;
+        public bool departing;
         public PartySeat[] seats;
         public PlayerRosterEntry[] players;
         public string[] completed;
@@ -44,20 +46,20 @@ public sealed partial class OverworldSessionHandoff
         public int id;
         public RelaySessionRoom.Route route;
         public PlayerRosterEntry[] players;
+        public string[] completed;
     }
 
     readonly List<Guid> _joinOrder = new();
     readonly HashSet<Guid> _returning = new();
     PartyCheckpoint _checkpoint;
     RelaySessionRoom _room;
-    string _parkedRoomId;
+    Task _roomDeparture = Task.CompletedTask;
     RelaySessionRoom.Route _route;
     bool _ownsRoom;
     bool _roomBusy;
     bool _checkpointDirty;
     bool _explicitStop;
     bool _ending;
-    bool _committing;
     bool _recovering;
     double _lastLease;
     double _nextLease;
@@ -76,13 +78,21 @@ public sealed partial class OverworldSessionHandoff
 
     internal bool CanClaimPlayerId(ulong clientId, int playerId)
     {
-        if (_room == null || !_playerIdentities.ContainsValue(playerId)) return true;
+        if (!_playerIdentities.ContainsValue(playerId)) return true;
         return TryGetPlayerId(clientId, out int preferredId) && preferredId == playerId;
     }
 
     void LateUpdate()
     {
+        if (_pausedKitchenLooks.Count > 0 && _manager != null) ResumeSpawnedKitchenLooks();
+        if (_returning.Count > 0 && _returnDeadline != 0 && Now >= _returnDeadline)
+        {
+            _returning.Clear();
+            _returnDeadline = 0;
+            _checkpointDirty = true;
+        }
         if (_room == null) return;
+        if (_manager != null && _manager.ShutdownInProgress) return;
         if (_ownsRoom)
         {
             if (Now - _lastLease >= OwnerLeaseSeconds)
@@ -91,11 +101,6 @@ public sealed partial class OverworldSessionHandoff
                 return;
             }
             if (!_roomBusy && Now >= _nextLease) RefreshOwnerLease(_room);
-            if (_returning.Count > 0 && _returnDeadline != 0 && Now >= _returnDeadline)
-            {
-                _returning.Clear();
-                _checkpointDirty = true;
-            }
         }
         if (_checkpointDirty && !_committed && _manager != null && _manager.IsServer &&
             _manager.IsListening && !_manager.ShutdownInProgress && PlayerRoster.Local != null)
@@ -116,9 +121,10 @@ public sealed partial class OverworldSessionHandoff
             _completed = roster.CompletedScenes();
     }
 
-    void SendPartyCheckpoint(bool includeProgress = false)
+    void SendPartyCheckpoint()
     {
         _checkpointDirty = false;
+        if (_manager.ConnectedClientsIds.Count <= (_manager.IsHost ? 1 : 0)) return;
         var seats = new PartySeat[_joinOrder.Count];
         for (int i = 0; i < seats.Length; i++)
         {
@@ -130,8 +136,11 @@ public sealed partial class OverworldSessionHandoff
                 active = _connectionIdentities.ContainsValue(identity) || _returning.Contains(identity),
             };
         }
-        var checkpoint = new PartyCheckpoint { version = _route.version, seats = seats };
-        if (includeProgress && PlayerRoster.Local is { IsSpawned: true } roster)
+        var checkpoint = new PartyCheckpoint
+        {
+            version = _route.version, owner = _route.owner, departing = _route.departing, seats = seats,
+        };
+        if (PlayerRoster.Local is { IsSpawned: true } roster)
         {
             checkpoint.players = roster.Snapshot();
             checkpoint.completed = roster.CompletedScenes();
@@ -144,7 +153,8 @@ public sealed partial class OverworldSessionHandoff
 
     void AcceptCheckpoint(PartyCheckpoint checkpoint)
     {
-        if (checkpoint?.seats == null || checkpoint.version != _route?.version) return;
+        if (_committed || _route == null || checkpoint?.seats == null || checkpoint.version != _route.version ||
+            checkpoint.owner != _route.owner || CheckpointMatchesRoute() && _checkpoint.departing && !checkpoint.departing) return;
         _checkpoint = checkpoint;
         _joinOrder.Clear();
         _playerIdentities.Clear();
@@ -154,6 +164,21 @@ public sealed partial class OverworldSessionHandoff
             _joinOrder.Add(identity);
             _playerIdentities.Add(identity, seat.player);
         }
+        // The first seat checkpoint can reach us before the roster delta that
+        // added our seat. Use its baseline until NGO catches up.
+        int playerId = _playerIdentities.TryGetValue(_identity, out int ownSeat) ? ownSeat : -1;
+        if (checkpoint.departing || _players == null || playerId >= 0 && !HasSnapshotSeat(playerId))
+        {
+            _players = checkpoint.players ?? _players;
+            _completed = checkpoint.completed ?? _completed;
+        }
+    }
+
+    bool HasSnapshotSeat(int playerId)
+    {
+        foreach (PlayerRosterEntry player in _players)
+            if (player.PlayerId == playerId) return true;
+        return false;
     }
 
     static FastBufferWriter JsonMessage(byte kind, object payload)
@@ -187,15 +212,8 @@ public sealed partial class OverworldSessionHandoff
         _completed = route.completed ?? Array.Empty<string>();
     }
 
-    void AdvanceCabin(string scene)
-    {
-        if (scene != PlayerRoster.OverworldScene) _cabin = scene;
-        else
-        {
-            _completed = CompleteCurrentCabin(_completed);
-            _cabin = null;
-        }
-    }
+    bool CheckpointMatchesRoute() =>
+        _checkpoint != null && _route != null && _checkpoint.version == _route.version && _checkpoint.owner == _route.owner;
 
     string[] CompleteCurrentCabin(string[] completed)
     {
@@ -270,29 +288,22 @@ public sealed partial class OverworldSessionHandoff
     {
         _ownsRoom = false;
         ReportFailure(status);
-        if (_manager != null && _manager.IsListening) _manager.Shutdown();
+        if (_manager != null && _manager.IsListening) ShutdownNative(_manager);
         else if (!_loading) { ReleaseRoom(false, preserveRoute: true); ClearPartyState(); }
     }
 
-    async void CommitRelayTravel()
+    async void CommitRelayTravel(CommitSnapshot snapshot)
     {
         TravelState pending = _pending;
         RelaySessionRoom room = _room;
-        _committing = _roomBusy = true;
+        _roomBusy = true;
         double commitStarted = Now;
         try
         {
-            RelaySessionRoom.Route route = NewRoute(pending.scene, pending.relayJoinCode);
-            string[] completed = PlayerRoster.Local != null ? PlayerRoster.Local.CompletedScenes() : _completed;
             await Task.Delay(PollMilliseconds);
-            route.completed = route.cabin == null ? CompleteCurrentCabin(completed) : completed;
-            await PublishAsOwner(room, route);
-            if (this != null && _room == room && _pending == pending && _manager.IsListening && !_manager.ShutdownInProgress)
-            {
-                _lastLease = commitStarted;
-                _nextLease = Now + 1.25;
-                CommitPreparedTravel(route);
-            }
+            if (this == null || _room != room || _pending != pending || !_ownsRoom ||
+                !_manager.IsListening || _manager.ShutdownInProgress) return;
+            await PublishAsOwner(room, snapshot.route);
         }
         catch (Exception error)
         {
@@ -300,20 +311,34 @@ public sealed partial class OverworldSessionHandoff
             // the durable head instead of sending Cancel for a possible commit.
             if (this != null && _room == room)
                 LoseAuthority(RelaySessionRoom.Failure($"Committing Relay travel ({LobbyEndpoint})", error));
+            return;
         }
-        finally { _committing = _roomBusy = false; }
+        finally { _roomBusy = false; }
+        if (this != null && _room == room && _pending == pending && _manager.IsListening && !_manager.ShutdownInProgress)
+        {
+            _lastLease = commitStarted;
+            _nextLease = Now + 1.25;
+            CommitPreparedTravel(snapshot);
+        }
     }
 
     async Task PublishAsOwner(RelaySessionRoom room, RelaySessionRoom.Route target)
     {
         for (int attempt = 0; attempt < 3; attempt++)
         {
-            Lobby lobby = await room.Read();
-            if (this == null || _room != room || !_ownsRoom) throw new InvalidOperationException("The Lobby host lease expired.");
-            RelaySessionRoom.Route head = RelaySessionRoom.Head(lobby);
-            if (SameRoute(head, target) && head.ended == target.ended && head.departing == target.departing) return;
-            if (!SameRoute(head, _route)) break;
-            if (await room.Publish(lobby, target)) return;
+            try
+            {
+                Lobby lobby = await room.Read();
+                if (this == null || _room != room || !_ownsRoom) throw new InvalidOperationException("The Lobby host lease expired.");
+                RelaySessionRoom.Route head = RelaySessionRoom.Head(lobby);
+                if (SameRoute(head, target) && head.ended == target.ended && head.departing == target.departing) return;
+                if (!SameRoute(head, _route)) break;
+                if (await room.Publish(lobby, target)) return;
+            }
+            catch (LobbyServiceException error) when (attempt < 2 && RelaySessionRoom.IsTransient(error))
+            {
+                // Read back the fenced route before retrying a write with no response.
+            }
             await Task.Delay(PollMilliseconds);
         }
         throw new InvalidOperationException("Could not confirm ownership of the current Lobby route.");
@@ -325,13 +350,15 @@ public sealed partial class OverworldSessionHandoff
         _ending = true;
         _status = "Leaving the Relay session...";
         PublishState();
+        RelaySessionRoom.Route departure;
+        bool hasGuests;
         try
         {
             while (_roomBusy && this != null && _room == room) await Task.Delay(50);
-            if (this == null || _room != room) return;
+            if (this == null || _room != room || !_manager.IsListening || _manager.ShutdownInProgress) return;
             _roomBusy = true;
-            bool hasGuests = _manager.ConnectedClientsIds.Count > 1 || _returning.Count > 0;
-            RelaySessionRoom.Route departure = NewRoute(_route.scene, hasGuests ? _route.relay : null);
+            hasGuests = _manager.ConnectedClientsIds.Count > 1 || _returning.Count > 0;
+            departure = NewRoute(_route.scene, hasGuests ? _route.relay : null);
             if (hasGuests)
             {
                 departure.version = _route.version;
@@ -344,20 +371,7 @@ public sealed partial class OverworldSessionHandoff
             else departure.ended = true;
             await Task.Delay(PollMilliseconds);
             await PublishAsOwner(room, departure);
-            if (this == null || _room != room || !_manager.IsListening) return;
-            if (hasGuests)
-            {
-                // Keep the old Lobby reachable until the replacement host publishes its redirect.
-                _route = departure;
-                SendPartyCheckpoint(includeProgress: true);
-            }
-            else
-            {
-                foreach (ulong guest in _manager.ConnectedClientsIds)
-                    if (guest != _manager.LocalClientId) SendSignal(guest, EndSessionMessage);
-            }
-            _status = null;
-            _manager.Shutdown();
+            if (this == null || _room != room || !_manager.IsListening || _manager.ShutdownInProgress) return;
         }
         catch (Exception error)
         {
@@ -366,20 +380,27 @@ public sealed partial class OverworldSessionHandoff
                 // If publishing failed, the guests can still use the existing host-loss election.
                 LoseAuthority(RelaySessionRoom.Failure($"Transferring or closing the Relay room ({LobbyEndpoint})", error));
             }
+            return;
         }
         finally
         {
             _roomBusy = _ending = false;
             if (this != null) PublishState();
         }
+        // Keep a departure route visible to the remaining guests. Only a
+        // confirmed explicit End may delete the Lobby on native shutdown.
+        _route = departure;
+        if (hasGuests) SendPartyCheckpoint();
+        _status = null;
+        ShutdownNative(_manager);
     }
 
     void BeginRecovery(string detail = null)
     {
-        if (_checkpoint.version == _route.version && _checkpoint.players != null)
+        if (CheckpointMatchesRoute() && _checkpoint.departing && _checkpoint.players != null)
         {
             _players = _checkpoint.players;
-            _completed = _checkpoint.completed;
+            _completed = _checkpoint.completed ?? _completed;
         }
         _recovering = true;
         _joining = false;
@@ -396,14 +417,15 @@ public sealed partial class OverworldSessionHandoff
         bool seenPulse = false;
         double quietSince = Now;
         bool ready = false;
-        string election = $"{_route.owner}:{_route.version}";
+        string election = null;
         string identity = _identity.ToString("N");
         string step = "Signing in to Unity Authentication (player-auth.services.api.unity.com)";
+        double deadline = _recoveryDeadline;
         try
         {
             await SignInToRelay();
             int transientFailures = 0;
-            while (RecoveringIn(room) && Now < _recoveryDeadline)
+            while (RecoveringIn(room) && Now < deadline)
             {
                 step = $"Checking the private Lobby ({LobbyEndpoint})";
                 Lobby lobby;
@@ -425,15 +447,9 @@ public sealed partial class OverworldSessionHandoff
                     if (head.ended) { FailRecovery("The host ended the session."); return; }
                     step = $"Joining the replacement Lobby ({LobbyEndpoint})";
                     RelaySessionRoom.Route route = await FollowReplacement(head);
-                    if (this != null && _recovering) ReconnectNative(route, false);
+                    if (route != null && this != null && _recovering && _recoveryDeadline == deadline)
+                        ReconnectNative(route, false);
                     return;
-                }
-                if (!ready)
-                {
-                    step = $"Registering for host recovery ({LobbyEndpoint})";
-                    ready = await room.Ready(lobby, election);
-                    await Task.Delay(PollMilliseconds);
-                    continue;
                 }
                 bool departing = SameRoute(head, _route) && head.departing;
                 string observed = RelaySessionRoom.Pulse(lobby, _route.owner);
@@ -444,20 +460,37 @@ public sealed partial class OverworldSessionHandoff
                     ReconnectNative(_route, false);
                     return;
                 }
-                seenPulse = true;
-                if (observed != pulse) { pulse = observed; quietSince = Now; }
-                bool allowMissing = Now - quietSince >= ElectionSeconds + 8;
-                if ((departing || Now - quietSince >= ElectionSeconds) && Candidate(lobby, election, allowMissing) == identity)
+                if (!seenPulse || observed != pulse)
+                {
+                    seenPulse = true;
+                    pulse = observed;
+                    quietSince = Now;
+                    // A guest may have retried after an earlier local outage.
+                    // Readiness for that earlier host pulse must not elect it.
+                    election = $"{_route.owner}:{_route.version}:{pulse}";
+                    ready = false;
+                }
+                if (!ready)
+                {
+                    step = $"Registering for host recovery ({LobbyEndpoint})";
+                    ready = await room.Ready(lobby, election);
+                    await Task.Delay(PollMilliseconds);
+                    continue;
+                }
+                bool requireReady = Now - quietSince >= (departing ? 8 : ElectionSeconds + 8);
+                if ((departing || Now - quietSince >= ElectionSeconds) && Candidate(lobby, election, requireReady) == identity)
                 {
                     _status = "Promoting this player to host...";
-                    if (departing && head.completed != null) _completed = head.completed;
+                    if (departing && head.completed != null && !(CheckpointMatchesRoute() && _checkpoint.departing))
+                        _completed = head.completed;
                     PublishState();
                     step = "Allocating replacement Relay (relay-allocations.services.api.unity.com)";
                     var allocation = await AllocateRelay();
                     if (!RecoveringIn(room)) return;
+                    if (Now >= deadline) break;
                     RelaySessionRoom.Route next = NewRoute(_route.scene, allocation.code);
                     step = $"Creating the replacement Lobby ({LobbyEndpoint})";
-                    RelaySessionRoom replacement = await RelaySessionRoom.Create(identity, RelayMaxConnections + 1, next);
+                    RelaySessionRoom replacement = await RelaySessionRoom.Create(identity, next);
                     bool promoted = false;
                     bool announced = false;
                     try
@@ -468,10 +501,11 @@ public sealed partial class OverworldSessionHandoff
                         if (!RecoveringIn(room)) return;
                         lobby = await room.Read();
                         if (!RecoveringIn(room)) return;
+                        if (Now >= deadline) break;
                         head = RelaySessionRoom.Head(lobby);
                         if ((head == null || head.version <= _route.version) &&
                             RelaySessionRoom.Pulse(lobby, _route.owner) == pulse &&
-                            Candidate(lobby, election, allowMissing) == identity)
+                            Candidate(lobby, election, requireReady) == identity)
                         {
                             next.nextRoom = replacement.Id;
                             announced = true;
@@ -488,11 +522,12 @@ public sealed partial class OverworldSessionHandoff
                             announced = promoted;
                         }
                     }
-                    finally { if (!announced) LeaveRoom(replacement, true); }
+                    finally { if (!announced) _ = LeaveRoom(replacement, true); }
                     if (promoted && RecoveringIn(room))
                     {
                         // Leave the old room's redirect in place for slower guests.
-                        LeaveRoom(room, delayMilliseconds: 95000);
+                        _ = LeaveRoom(room, delayMilliseconds: 95000);
+                        next.nextRoom = null;
                         AdoptRoom(replacement, true);
                         foreach (PartySeat seat in _checkpoint.seats)
                             if (seat.active && seat.identity != identity && seat.identity != _route.owner)
@@ -507,20 +542,22 @@ public sealed partial class OverworldSessionHandoff
         }
         catch (LobbyServiceException error) when (error.Reason is LobbyExceptionReason.LobbyNotFound or LobbyExceptionReason.EntityNotFound)
         {
-            if (this != null && _recovering) FailRecovery("The host ended the session or the private Lobby expired.");
+            if (this != null && _recovering && _recoveryDeadline == deadline)
+                FailRecovery("The host ended the session or the private Lobby expired.");
         }
         catch (Exception error)
         {
-            if (this != null && _recovering) FailRecovery(RelaySessionRoom.Failure(step, error));
+            if (this != null && _recovering && _recoveryDeadline == deadline)
+                FailRecovery(RelaySessionRoom.Failure(step, error));
         }
     }
 
     bool RecoveringIn(RelaySessionRoom room) => this != null && !_quitting && _recovering && _room == room;
 
-    string Candidate(Lobby lobby, string election, bool allowMissing)
+    string Candidate(Lobby lobby, string election, bool requireReady)
     {
         foreach (PartySeat seat in _checkpoint.seats)
-            if (seat.active && seat.identity != _route.owner && RelaySessionRoom.Eligible(lobby, seat.identity, election, allowMissing))
+            if (seat.active && seat.identity != _route.owner && RelaySessionRoom.Eligible(lobby, seat.identity, election, requireReady))
                 return seat.identity;
         return null;
     }
@@ -531,10 +568,13 @@ public sealed partial class OverworldSessionHandoff
         {
             RelaySessionRoom previous = _room;
             var joined = await RelaySessionRoom.Join(_identity.ToString("N"), route.nextRoom, true);
-            // A successful join-by-ID may have reused an existing membership.
-            if (this == null || _room != previous || _explicitStop) return null;
+            if (this == null || _room != previous || _explicitStop)
+            {
+                _roomDeparture = LeaveRoom(joined.room);
+                return null;
+            }
             AdoptRoom(joined.room, false);
-            LeaveRoom(previous);
+            _ = LeaveRoom(previous);
             route = joined.route;
         }
         if (route == null || route.ended) throw new InvalidOperationException("The host ended the session.");
@@ -549,13 +589,25 @@ public sealed partial class OverworldSessionHandoff
             FailRecovery($"Cannot load the session scene '{route.scene}'. Check that all players are using the same build.");
             return;
         }
-        ApplyRoute(route);
+        bool stagedTravelCommitted = SameRoute(_stagedTravel?.route, route) && _stagedTravel.route.relay == route.relay;
+        if (stagedTravelCommitted)
+        {
+            _players = _stagedTravel.players;
+            _completed = _stagedTravel.completed;
+        }
+        else if (_route == null || _route.scene != route.scene)
+            _completed = route.completed ?? Array.Empty<string>();
+        if (!SameRoute(_route, route)) _stagedTravel = null;
+        // Same-scene retries and migrations use the latest replicated progress,
+        // not the completed list recorded when this native leg first started.
+        _route = route;
+        _cabin = route.cabin;
         _host = host;
         _nextRelayData = relay;
         _pending = new TravelState { id = ++_travelId, scene = route.scene, relayJoinCode = route.relay };
         _committed = true;
         Time.timeScale = 1f;
-        StartCoroutine(LoadDestination());
+        StartCoroutine(LoadDestination(announceTravel: stagedTravelCommitted));
     }
 
     IEnumerator LimitRelayConnect(NetworkManager owner, string code)
@@ -563,7 +615,7 @@ public sealed partial class OverworldSessionHandoff
         yield return new WaitForSecondsRealtime(15);
         if (_manager != owner || !_joining || !owner.IsListening || owner.IsConnectedClient || code != _relayJoinCode) yield break;
         _status = "Relay allocation joined, but the DTLS game connection timed out. Check UDP access and the Player log.";
-        owner.Shutdown();
+        ShutdownNative(owner);
     }
 
     void StartFailed(string status, bool host)
@@ -580,21 +632,9 @@ public sealed partial class OverworldSessionHandoff
 
     void FailRecovery(string status)
     {
-        if (!_ownsRoom && CanRecover) ParkGuestRoom();
-        else if (_parkedRoomId == null)
-        {
-            ReleaseRoom(_ownsRoom && _checkpoint == null, preserveRoute: _ownsRoom && _checkpoint != null);
-            ClearPartyState();
-        }
+        ReleaseRoom(_ownsRoom && _checkpoint == null, preserveRoute: _ownsRoom && _checkpoint != null);
+        ClearPartyState();
         ReportFailure(status);
-    }
-
-    void ParkGuestRoom()
-    {
-        // Keep the last checkpoint for a reconnect that overlaps travel or host migration.
-        _parkedRoomId = _room.Id;
-        ReleaseRoom(false, preserveRoute: true);
-        ResetRecoveryAttempt();
     }
 
     void ResetRecoveryAttempt()
@@ -607,7 +647,7 @@ public sealed partial class OverworldSessionHandoff
 
     void ClearPartyState()
     {
-        _parkedRoomId = null;
+        _stagedTravel = null;
         _route = null;
         _checkpoint = null;
         _players = null;
@@ -626,10 +666,10 @@ public sealed partial class OverworldSessionHandoff
         RelaySessionRoom room = _room;
         _room = null;
         _ownsRoom = false;
-        if (room != null && !preserveRoute) LeaveRoom(room, close);
+        if (room != null && !preserveRoute) _roomDeparture = LeaveRoom(room, close);
     }
 
-    static async void LeaveRoom(RelaySessionRoom room, bool close = false, int delayMilliseconds = 0)
+    static async Task LeaveRoom(RelaySessionRoom room, bool close = false, int delayMilliseconds = 0)
     {
         if (delayMilliseconds != 0) await Task.Delay(delayMilliseconds);
         try { await room.Leave(close); }

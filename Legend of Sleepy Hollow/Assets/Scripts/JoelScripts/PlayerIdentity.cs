@@ -25,9 +25,11 @@ public class PlayerIdentity : NetworkBehaviour
     // roster to hold our seat, then hand the username over.
     System.Collections.IEnumerator SendUsernameWhenRosterReady()
     {
-        while (PlayerRoster.Local == null || PlayerRoster.Local.FindByClientId(OwnerClientId) == null)
+        while (IsSpawned && IsOwner && NetworkManager is { IsListening: true, ShutdownInProgress: false } &&
+               (!CanSend || PlayerRoster.Local == null || PlayerRoster.Local.FindByClientId(OwnerClientId) == null))
             yield return null;
-        SendUsernameServerRpc(PlayerRosterSetup.LocalUsername);
+        if (CanSend && PlayerRoster.Local is { CanSetUsername: true })
+            SendUsernameServerRpc(PlayerRosterSetup.LocalUsername);
     }
 
     public override void OnNetworkDespawn()
@@ -36,18 +38,22 @@ public class PlayerIdentity : NetworkBehaviour
         base.OnNetworkDespawn();
     }
 
+    bool CanSend => IsSpawned && IsOwner &&
+        NetworkManager is { IsListening: true, IsConnectedClient: true, ShutdownInProgress: false };
+
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
     void SendUsernameServerRpc(string username) => PlayerRoster.ServerSetUsername(OwnerClientId, username);
 
     public static void LocalSetUsername(string username)
     {
         PlayerRosterSetup.LocalUsername = username;
-        if (Local != null) Local.SendUsernameServerRpc(username);
+        if (Local != null && Local.CanSend && PlayerRoster.Local is { CanSetUsername: true })
+            Local.SendUsernameServerRpc(username);
     }
 
     public static void LocalSwitchTeam(GameTeam team)
     {
-        if (Local == null) return;
+        if (Local == null || !Local.CanSend || PlayerRoster.Local is not { CanSwitchTeams: true }) return;
         Local.SwitchTeamServerRpc(team);
     }
 

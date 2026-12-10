@@ -5,8 +5,7 @@ using UnityEngine.UI;
 
 /*
  * PlayerRosterSetup is the small overworld lobby panel: a username field and
- * two team buttons. Everything it touches is wired in the inspector; the only
- * code path is the button click.
+ * two team buttons. Availability follows the connected roster and match progress.
  */
 
 public class PlayerRosterSetup : MonoBehaviour
@@ -18,6 +17,10 @@ public class PlayerRosterSetup : MonoBehaviour
     [SerializeField] Button _mortalTeamButton;
     [SerializeField] Button _ghostTeamButton;
 
+    CanvasGroup _panel;
+
+    void Awake() => _panel = gameObject.AddComponent<CanvasGroup>();
+
     void OnEnable()
     {
         if (_usernameInput != null && string.IsNullOrEmpty(_usernameInput.text))
@@ -26,6 +29,10 @@ public class PlayerRosterSetup : MonoBehaviour
         _saveUsernameButton.onClick.AddListener(SaveUsername);
         _mortalTeamButton.onClick.AddListener(HandleMortalClicked);
         _ghostTeamButton.onClick.AddListener(HandleGhostClicked);
+        PlayerRoster.PlayerRosterUpdated += OnRosterChanged;
+        PlayerRoster.CabinProgressChanged += Refresh;
+        OverworldSessionHandoff.StateChanged += OnSessionChanged;
+        Refresh();
     }
 
     void OnDisable()
@@ -33,10 +40,30 @@ public class PlayerRosterSetup : MonoBehaviour
         _saveUsernameButton.onClick.RemoveListener(SaveUsername);
         _mortalTeamButton.onClick.RemoveListener(HandleMortalClicked);
         _ghostTeamButton.onClick.RemoveListener(HandleGhostClicked);
+        PlayerRoster.PlayerRosterUpdated -= OnRosterChanged;
+        PlayerRoster.CabinProgressChanged -= Refresh;
+        OverworldSessionHandoff.StateChanged -= OnSessionChanged;
+    }
+
+    void OnRosterChanged(object sender, PlayerRoster.PlayerRosterUpdatedArgs args) => Refresh();
+    void OnSessionChanged(SessionManager.SessionChangedArgs state) => Refresh();
+
+    void Refresh()
+    {
+        PlayerRoster roster = PlayerRoster.Local;
+        bool showName = roster != null ? roster.CanSetUsername :
+            NetworkManager.Singleton is not { IsListening: true } &&
+            OverworldSessionHandoff.Local is not { IsStarting: true } and not { IsTravelling: true };
+        bool showTeams = roster != null && roster.CanSwitchTeams;
+        _panel.alpha = showName ? 1f : 0f;
+        _panel.interactable = _panel.blocksRaycasts = showName;
+        _mortalTeamButton.gameObject.SetActive(showTeams);
+        _ghostTeamButton.gameObject.SetActive(showTeams);
     }
 
     void SaveUsername()
     {
+        if (!_panel.interactable) return;
         PlayerIdentity.LocalSetUsername(_usernameInput.text);
         _usernameInput.text = LocalUsername;
     }
@@ -46,7 +73,7 @@ public class PlayerRosterSetup : MonoBehaviour
 
     void SwitchTeam(GameTeam team)
     {
-        if (NetworkManager.Singleton == null || !(NetworkManager.Singleton.IsServer || NetworkManager.Singleton.IsClient)) return;
+        if (PlayerRoster.Local is not { CanSwitchTeams: true }) return;
         PlayerIdentity.LocalSwitchTeam(team);
     }
 }
