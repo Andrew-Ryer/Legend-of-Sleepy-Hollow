@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -28,8 +29,10 @@ public class SpringDisappearingPlatformScript : NetworkBehaviour
 
     private Renderer[] _platformRenderers;
     private Collider[] _platformColliders;
+    private bool[] _platformColliderOriginalStates;
     private Rigidbody _body;
     private Coroutine _sequence;
+    private readonly Dictionary<SpringPlayerMovementInput, float> _playerContactTimes = new Dictionary<SpringPlayerMovementInput, float>();
     private Vector3 _homePosition;
     private Quaternion _homeRotation;
     private Vector3 _shakeAxis;
@@ -43,6 +46,9 @@ public class SpringDisappearingPlatformScript : NetworkBehaviour
 
         _platformRenderers = _disappearObject.GetComponentsInChildren<Renderer>(true);
         _platformColliders = _disappearObject.GetComponentsInChildren<Collider>(true);
+        _platformColliderOriginalStates = new bool[_platformColliders.Length];
+        for (int i = 0; i < _platformColliders.Length; i++)
+            _platformColliderOriginalStates[i] = _platformColliders[i].enabled;
 
         if (_standSensor == null)
         {
@@ -144,6 +150,16 @@ public class SpringDisappearingPlatformScript : NetworkBehaviour
         _sequence = null;
     }
 
+    private void OnCollisionStay(Collision collision)
+    {
+        if (!IsServer || !IsSpawned)
+            return;
+
+        SpringPlayerMovementInput player = collision.collider.GetComponentInParent<SpringPlayerMovementInput>();
+        if (player != null && player.IsSpawned)
+            _playerContactTimes[player] = Time.fixedTime;
+    }
+
     private IEnumerator ShakePlatform()
     {
         float elapsed = 0f;
@@ -153,14 +169,14 @@ public class SpringDisappearingPlatformScript : NetworkBehaviour
             float offset = Mathf.Sin(elapsed * _shakesPerSecond * Mathf.PI * 2f) * _shakeDistance;
             float verticalOffset = Mathf.Sin(elapsed * _verticalShakesPerSecond * Mathf.PI * 2f) * _verticalShakeDistance;
 
-            _body.MovePosition(_homePosition + _shakeAxis * offset + Vector3.up * verticalOffset);
+            MovePlatformAndRiders(_homePosition + _shakeAxis * offset + Vector3.up * verticalOffset);
             _body.MoveRotation(_homeRotation);
 
             yield return new WaitForFixedUpdate();
             elapsed += Time.fixedDeltaTime;
         }
 
-        _body.MovePosition(_homePosition);
+        MovePlatformAndRiders(_homePosition);
         _body.MoveRotation(_homeRotation);
         yield return new WaitForFixedUpdate();
     }
@@ -172,19 +188,54 @@ public class SpringDisappearingPlatformScript : NetworkBehaviour
         while (elapsed < _fallDuration)
         {
             float progress = Mathf.Clamp01(elapsed / _fallDuration);
-            float easedProgress = progress * progress;
-            Vector3 fallPosition = _homePosition + Vector3.down * (_fallDistance * easedProgress);
+            Vector3 fallPosition = _homePosition + Vector3.down * (_fallDistance * progress);
 
-            _body.MovePosition(fallPosition);
+            MovePlatformAndRiders(fallPosition);
             _body.MoveRotation(_homeRotation);
 
             yield return new WaitForFixedUpdate();
             elapsed += Time.fixedDeltaTime;
         }
 
-        _body.MovePosition(_homePosition + Vector3.down * _fallDistance);
+        MovePlatformAndRiders(_homePosition + Vector3.down * _fallDistance);
         _body.MoveRotation(_homeRotation);
         yield return new WaitForFixedUpdate();
+    }
+
+    private void MovePlatformAndRiders(Vector3 targetPosition)
+    {
+        Vector3 movement = targetPosition - _body.position;
+        _body.MovePosition(targetPosition);
+
+        if (movement.sqrMagnitude <= 0f)
+            return;
+
+        float contactGracePeriod = Time.fixedDeltaTime * 3f;
+        List<SpringPlayerMovementInput> expiredPlayers = null;
+
+        foreach (KeyValuePair<SpringPlayerMovementInput, float> contact in _playerContactTimes)
+        {
+            SpringPlayerMovementInput player = contact.Key;
+            if (player == null || !player.IsSpawned || Time.fixedTime - contact.Value > contactGracePeriod)
+            {
+                if (expiredPlayers == null)
+                    expiredPlayers = new List<SpringPlayerMovementInput>();
+                expiredPlayers.Add(player);
+                continue;
+            }
+
+            if (!player.IsSpringOriginGroundedOn(_body))
+                continue;
+
+            if (player.Body != null)
+                player.Body.position += movement;
+        }
+
+        if (expiredPlayers != null)
+        {
+            foreach (SpringPlayerMovementInput player in expiredPlayers)
+                _playerContactTimes.Remove(player);
+        }
     }
 
     private void ResetToHome()
@@ -216,12 +267,13 @@ public class SpringDisappearingPlatformScript : NetworkBehaviour
 
         if (_platformColliders != null)
         {
-            foreach (Collider platformCollider in _platformColliders)
+            for (int i = 0; i < _platformColliders.Length; i++)
             {
+                Collider platformCollider = _platformColliders[i];
                 if (platformCollider == null || platformCollider.isTrigger)
                     continue;
 
-                platformCollider.enabled = !hidden;
+                platformCollider.enabled = !hidden && _platformColliderOriginalStates[i];
             }
         }
     }

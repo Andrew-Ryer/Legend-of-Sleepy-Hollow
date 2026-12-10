@@ -298,7 +298,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   _pathStart: {fileID: 8016431188603366731}
   _pathEnd: {fileID: 1724352731614870703}
-  _moveSpeed: 5
+  _moveSpeed: 2.5
   _startAtPathEnd: 0
   _pathLine: {fileID: 5934764937395490054}
   _pathLineDepthOffset: 0.8

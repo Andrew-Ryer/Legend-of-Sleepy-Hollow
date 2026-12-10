@@ -37,6 +37,7 @@ public class SpringPlayerMovementInput : NetworkBehaviour
     float _tilt;
     float _chargeTime;
     float _lastSupportTime = float.NegativeInfinity;
+    Rigidbody _lastSupportBody;
     float _groundResponsePausedUntil;
     float _lastLaunchSpeed;
     float _lastLaunchTime;
@@ -85,6 +86,9 @@ public class SpringPlayerMovementInput : NetworkBehaviour
     Vector3 GravityDirection => _gravityInverted.Value ? Vector3.up : Vector3.down;
 
     public bool IsSpringOriginGrounded => SpringOriginGrounded;
+
+    public bool IsSpringOriginGroundedOn(Rigidbody supportBody) =>
+        supportBody != null && SpringOriginGrounded && _lastSupportBody == supportBody;
 
     public bool IsSpringOriginInContact =>
         Time.fixedTime - _lastSupportTime <= Time.fixedDeltaTime * 2.5f;
@@ -587,6 +591,9 @@ public class SpringPlayerMovementInput : NetworkBehaviour
                 Vector3.Dot(contact.normal, -GravityDirection) >= _minimumGroundNormalDot)
             {
                 _lastSupportTime = Time.fixedTime;
+                _lastSupportBody = contact.otherCollider != null
+                    ? contact.otherCollider.attachedRigidbody
+                    : null;
                 return;
             }
         }
