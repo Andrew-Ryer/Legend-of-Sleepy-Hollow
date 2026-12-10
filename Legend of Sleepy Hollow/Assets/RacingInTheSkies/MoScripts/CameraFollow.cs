@@ -101,7 +101,7 @@ public class CameraFollow : NetworkBehaviour
             if (lookDirection.sqrMagnitude > 0f)
             { 
                 cameraToFollow.transform.rotation = 
-                    Quaternion.LookRotation(horizontalDirection, Vector3.up);
+                    Quaternion.LookRotation(lookDirection, Vector3.up);
             
                 // cameraToFollow.transform.rotation = 
                 //     Quaternion.LookRotation(cameraRotation, Vector3.up);
