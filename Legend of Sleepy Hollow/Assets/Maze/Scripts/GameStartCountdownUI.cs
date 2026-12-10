@@ -55,6 +55,7 @@ public class GameStartCountdownUI : MonoBehaviour
 
     private void Show()
     {
+        countdownText.gameObject.SetActive(true);
         canvasGroup.alpha = 1f;
         canvasGroup.interactable = true;
         canvasGroup.blocksRaycasts = true;
@@ -62,6 +63,7 @@ public class GameStartCountdownUI : MonoBehaviour
 
     private void Hide()
     {
+        countdownText.gameObject.SetActive(false);
         canvasGroup.alpha = 0f;
         canvasGroup.interactable = false;
         canvasGroup.blocksRaycasts = false;

@@ -1,106 +1,93 @@
-// using System;
-// using UnityEngine;
+using UnityEngine;
 
-// public class SoundManager : MonoBehaviour
-// {
-//     public static SoundManager Instance { get; private set; }
+public sealed class SoundManager : MonoBehaviour
+{
+    public static SoundManager Instance { get; private set; }
 
-//     [SerializeField]
-//     private AudioClipRefsSO audioClipRefsSO;
-//     private float volume = .5f;
-//     private const string PLAYER_PREFS_SOUND_EFFECTS_VOLUME = "SoundEffectsVolume";
+    [Header("Audio Clips")]
+    [SerializeField]
+    AudioClip _backgroundMusic;
 
-//     private void Awake()
-//     {
-//         Instance = this;
-//         volume = PlayerPrefs.GetFloat(PLAYER_PREFS_SOUND_EFFECTS_VOLUME, volume);
-//     }
+    [SerializeField]
+    AudioClip _wallRevealSound;
 
-//     private void Start()
-//     {
-//         DeliveryManager.Instance.OnRecipeSuccess += DeliveryManager_OnRecipeSuccess;
-//         DeliveryManager.Instance.OnRecipeFailed += DeliveryManager_OnRecipeFailed;
-//         CuttingCounter.OnAnyCut += CuttingCounter_OnAnyCut;
-//         Player.Instance.OnPickedSomething += Player_OnPickedSomething;
-//         BaseCounter.OnAnyObjectPlacedHere += BaseCounter_OnAnyObjectPlacedHere;
-//         TrashCounter.OnAnyObjectTrashed += TrashCounter_OnAnyObjectTrashed;
-//     }
+    [SerializeField]
+    AudioClip _cornerReachedSound;
 
-//     private void TrashCounter_OnAnyObjectTrashed(object sender, EventArgs e)
-//     {
-//         TrashCounter trashCounter = sender as TrashCounter;
-//         PlaySound(audioClipRefsSO.trash, trashCounter.transform.position);
-//     }
+    [SerializeField]
+    AudioClip _winnerSound;
 
-//     private void BaseCounter_OnAnyObjectPlacedHere(object sender, EventArgs e)
-//     {
-//         BaseCounter baseCounter = sender as BaseCounter;
-//         PlaySound(audioClipRefsSO.objectDrop, baseCounter.transform.position);
-//     }
+    [Header("Volume")]
+    [SerializeField, Range(0f, 1f)]
+    float _musicVolume = 0.4f;
 
-//     private void Player_OnPickedSomething(object sender, EventArgs e)
-//     {
-//         Player player = Player.Instance;
-//         PlaySound(audioClipRefsSO.objectPickup, player.transform.position);
-//     }
+    [SerializeField, Range(0f, 1f)]
+    float _soundEffectVolume = 0.7f;
 
-//     private void CuttingCounter_OnAnyCut(object sender, EventArgs e)
-//     {
-//         CuttingCounter cuttingCounter = sender as CuttingCounter;
-//         PlaySound(audioClipRefsSO.chop, cuttingCounter.transform.position);
-//     }
+    AudioSource _musicSource;
+    AudioSource _soundEffectSource;
 
-//     private void DeliveryManager_OnRecipeFailed(object sender, EventArgs e)
-//     {
-//         DeliveryCounter deliveryCounter = DeliveryCounter.Instance;
-//         PlaySound(audioClipRefsSO.deliveryFail, deliveryCounter.transform.position);
-//     }
+    void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
 
-//     private void DeliveryManager_OnRecipeSuccess(object sender, EventArgs e)
-//     {
-//         DeliveryCounter deliveryCounter = DeliveryCounter.Instance;
-//         PlaySound(audioClipRefsSO.deliverySuccess, deliveryCounter.transform.position);
-//     }
+        Instance = this;
+        _musicSource = gameObject.AddComponent<AudioSource>();
+        _musicSource.playOnAwake = false;
+        _musicSource.loop = true;
+        _musicSource.spatialBlend = 0f;
+        _musicSource.volume = _musicVolume;
 
-//     private void PlaySound(AudioClip audioClip, Vector3 position, float volumeMultiplier = 1f)
-//     {
-//         AudioSource.PlayClipAtPoint(audioClip, position, volumeMultiplier * volume);
-//     }
+        _soundEffectSource = gameObject.AddComponent<AudioSource>();
+        _soundEffectSource.playOnAwake = false;
+        _soundEffectSource.spatialBlend = 0f;
+        _soundEffectSource.volume = _soundEffectVolume;
+    }
 
-//     private void PlaySound(AudioClip[] audioClipArray, Vector3 position, float volume = 1f)
-//     {
-//         AudioSource.PlayClipAtPoint(
-//             audioClipArray[UnityEngine.Random.Range(0, audioClipArray.Length)],
-//             position,
-//             volume * this.volume
-//         );
-//     }
+    void Start() => StartBackgroundMusic();
 
-//     internal void PlayFootstepSound(Vector3 position, float volume)
-//     {
-//         PlaySound(audioClipRefsSO.footstep, position, volume);
-//     }
+    void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
+    }
 
-//     internal void PlayCountdownSound()
-//     {
-//         PlaySound(audioClipRefsSO.warning, Vector3.zero);
-//     }
+    public void StartBackgroundMusic()
+    {
+        if (_backgroundMusic == null)
+        {
+            Debug.LogWarning("Maze background music is not assigned.", this);
+            return;
+        }
 
-//     internal void PlayWarningSound(Vector3 position)
-//     {
-//         PlaySound(audioClipRefsSO.warning, position);
-//     }
+        if (_musicSource.isPlaying && _musicSource.clip == _backgroundMusic)
+            return;
 
-//     public void ChangeVolume()
-//     {
-//         volume += .1f;
-//         if (volume > 1f)
-//         {
-//             volume = 0f;
-//         }
-//         PlayerPrefs.SetFloat(PLAYER_PREFS_SOUND_EFFECTS_VOLUME, volume);
-//         PlayerPrefs.Save();
-//     }
+        _musicSource.clip = _backgroundMusic;
+        _musicSource.Play();
+    }
 
-//     public float GetVolume() => volume;
-// }
+    public void StopBackgroundMusic() => _musicSource.Stop();
+
+    public static void PlayWallReveal() => Instance?.PlayOneShot(Instance._wallRevealSound, 0.75f);
+
+    public static void PlayCornerReached() =>
+        Instance?.PlayOneShot(Instance._cornerReachedSound, 1.5f);
+
+    public static void PlayWinner() => Instance?.PlayOneShot(Instance._winnerSound);
+
+    void PlayOneShot(AudioClip clip, float volumeScale = 1f)
+    {
+        if (clip == null)
+        {
+            Debug.LogWarning("A Maze sound effect is not assigned.", this);
+            return;
+        }
+
+        _soundEffectSource.PlayOneShot(clip, volumeScale);
+    }
+}
