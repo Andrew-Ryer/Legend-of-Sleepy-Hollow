@@ -127,9 +127,9 @@ public class SkyboundPlayerController : NetworkBehaviour
     private IEnumerator RespawnWhenMapReady()
     {
         // The player stays frozen (no gravity or input) until the map is ready
-        // yield return new WaitUntil(() =>
-        //     SkyboundGamemanager.Instance != null &&
-            // SkyboundGamemanager.Instance.IsMapReady);
+        yield return new WaitUntil(() =>
+            SkyboundGamemanager.Instance != null &&
+            SkyboundGamemanager.Instance.IsMapReady);
 
         _verticalSpeed = 0f;
         _bounceVelocity = Vector3.zero;

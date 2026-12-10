@@ -19,6 +19,7 @@ public class SkyboundGamemanager : NetworkBehaviour
     private int expectedPlayerCount = 3;
     private float returnCountdown = -1f;
     public static event Action OnGameStarted;
+    public bool IsMapReady => currentMap != null && currentMap.activeInHierarchy;
 
     private void Awake()
     {
