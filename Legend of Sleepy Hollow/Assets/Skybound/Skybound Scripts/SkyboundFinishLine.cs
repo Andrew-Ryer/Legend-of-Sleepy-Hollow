@@ -32,7 +32,7 @@ public class SkyboundFinishLine : NetworkBehaviour
 
     public void StartRaceServer()
     {
-        if (!IsServer) return;
+        if (!IsServer || !gameObject.activeInHierarchy) return;
         finishedPlayerIds.Clear();
         dnfPlayerIds.Clear();
         processedPlayers.Clear();

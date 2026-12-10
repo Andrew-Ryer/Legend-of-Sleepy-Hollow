@@ -187,6 +187,7 @@ public class SkyboundGamemanager : NetworkBehaviour
 
     private void CheckAllPlayersConnected()
     {
+        if (SkyboundTimer.Instance != null && SkyboundTimer.Instance.RaceEnded.Value) return;
         if (!IsServer || IsGameStarted.Value || expectedPlayerCount <= 0) return;
         if (NetworkManager.Singleton == null) return;
 
