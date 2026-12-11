@@ -34,6 +34,7 @@ public class SkyboundPlayerController : NetworkBehaviour
 
     private bool isWalking;
     private bool isJumping;
+   
 
     private void Awake()
     {
@@ -303,4 +304,8 @@ public class SkyboundPlayerController : NetworkBehaviour
         return isJumping;
     
     }
+    public bool IsLunging() {
+        return _hasAirLunged;
+    }
+
 }

@@ -6,6 +6,7 @@ public class SkyboundAnimator : MonoBehaviour
 
     private const string IS_WALKING = "IsWalking";
     private const string IS_JUMPING = "IsJumping";
+    private const string IS_LUNDGE = "IsLundge";
      private Animator _animator;
     [SerializeField] private SkyboundPlayerController player;
     private void Awake()
@@ -18,6 +19,8 @@ public class SkyboundAnimator : MonoBehaviour
     {
         _animator.SetBool(IS_WALKING, player.IsWalking());
         _animator.SetBool(IS_JUMPING, player.IsJumping());
+        _animator.SetBool(IS_LUNDGE, player.IsLunging());
+        
     }
 
     
